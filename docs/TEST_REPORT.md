@@ -47,6 +47,7 @@
 | U01–U06 | V1.5：改名「拍片哥手机桌面蹦迪」/ 设置页版本与项目地址 / 检查更新双分支 / 在线更新全链路 E2E / 权限变更 | ✅ PASS（见 §14） |
 | U07–U10 | V1.5.1：首次桌面只放用户自己的应用 / Dock 标签截断修复 / 新桌面蹦迪回归 | ✅ PASS（见 §15） |
 | U11–U13 | V1.5.2：下载更新可取消（取消按钮 / 返回键） | ✅ PASS（见 §16） |
+| U15–U21 | V1.5.3：首个动作「打篮球 鸡你太美」/ 全量英文支持（中文回归 / 英文界面 / 英文动作名 / 语言恢复） | ✅ PASS（见 §17） |
 | A01 | V1.1 拒绝/撤销内录或音源禁止 | N/A — V1 无内录/音频采集功能，固定 120 BPM，无后台采集残留（见 §6） |
 
 ## 4. H 系列：桌面（HOME）功能
@@ -322,3 +323,33 @@ SPEC §2.1.3 原要求「读取当前用户可启动的应用构建首次布局�
 1. **真机未测**（同 §11.3）。
 2. 取消后重新下载会从头开始（半截文件已删除，无断点续传）；v0.4.4 的完整下载→安装链路未重复实测（同链路已在 §14 U05 以 v0.4.1 全量验证过），模拟器最后经 `adb install -r` 升级到 v0.4.4。
 3. 下载速度慢的问题同 §14.3（GitHub CDN 涓流），本次实测恰好验证了慢速下载下取消响应及时（读循环按分块返回即中止）。
+
+## 17. V1.5.3：首个动作「打篮球 鸡你太美」+ 全量英文支持（v0.4.5）
+
+### 17.1 实现
+
+- **第一个动作改名**：篮球动作由「篮球运球（原创）」改为「打篮球 鸡你太美」，并在动作目录（`motions/index.json`）中移至第一位；开始蹦迪的默认动作本来就是 basketball（SettingsRepository 默认 `motionId=basketball`），改名后首秀动作即「打篮球 鸡你太美」，设置下拉第一位也是它。
+- **动作双语名**：`tools/generate_motions.py` 为全部 103 个动作生成中文名 + 英文名（`name_en`），写入每个 clip JSON 与 `index.json`；`MotionParser`/`MotionClip`/`MotionCatalogEntry` 增加 `nameEn` 字段（可选、缺省空串，旧素材兼容）。
+- **全量 UI 文案 i18n**：引导页、顶栏（含日期格式与「暂停/继续」）、应用抽屉、桌面提示（toast/移除提示/构建中）、设置页（所有分区、滑杆标签、下拉列表、更新流程、许可证）、在线更新说明回退文案，全部迁入 `values/strings.xml`（中文默认）与 `values-en/strings.xml`（英文）。
+- **显示语言选择**：动作名按 `Locale.getDefault()` 显示——中文环境中文名、其余英文名（缺英文名回退中文）。`AndroidManifest` 声明 `localeConfig`（zh/en），Android 13+ 可在系统「应用语言」单独为本应用选语言。
+
+### 17.2 MuMu 实测（Android 15，竖屏 900×1600；0.4.5）
+
+| 编号 | 项目 | 结果 |
+|---|---|---|
+| U15 | 中文界面回归 | ✅ PASS：顶栏「应用/设置/开始蹦迪/退出」、日期「12月7日 星期一」、桌面与 Dock 均与 0.4.4 一致 |
+| U16 | 第一个动作 | ✅ PASS：点「开始蹦迪」→ 顶栏与预览卡片均显示「打篮球 鸡你太美」，含球动画正常 |
+| U17 | 动作下拉第一位 | ✅ PASS：设置页按钮显示「动作：打篮球 鸡你太美 · 8秒 · 含球」；下拉列表顺序：自动连播 → 打篮球 鸡你太美 → 静立呼吸 → 摆臂挥手 → 深蹲律动 |
+| U18 | 英文界面 | ✅ PASS：`cmd locale set-app-locales com.paipiange.mobiledance --locales en-US` 后：顶栏 Apps/Settings/Start Dance/Exit、日期「Dec 7 Monday」、抽屉 App Drawer/Search apps/Refresh/Close、设置页 Settings/Motion/Speed/Stage scale/Participating icons/Fixed tempo/Other/About & Updates/Check for Updates 全部英文 |
+| U19 | 英文动作名 | ✅ PASS：跳舞顶栏显示「Basketball · Ji Ni Tai Mei」；设置按钮「Motion: Basketball · Ji Ni Tai Mei · 8s · Ball」；下拉 English 动作名齐全（Idle Breathing/Arm Wave/Squat Groove…） |
+| U20 | 语言恢复 | ✅ PASS：清除应用语言后重启，界面恢复全中文（应用/设置/开始蹦迪、12月7日 星期一） |
+| U21 | 稳定性 | ✅ PASS：全程 logcat 0 个 FATAL EXCEPTION；单元测试 58/58 |
+
+### 17.3 如实标注
+
+1. **真机未测**（同 §11.3）。
+2. 英文环境验证采用 Android 13+ 的「按应用选择语言」（`localeConfig` + `set-app-locales`），未切换整个模拟器系统语言：本 MuMu 镜像的 English (United States) 标记为「不可作为系统语言使用」，系统语言列表无法将其置顶。验证等价地覆盖了「app 以英文环境启动」的完整链路（资源解析 + `Locale.getDefault()`）。
+3. 应用图标标签（测试应用01、拍片哥女装等）是各应用自己的名称，跟随各应用语言设置，与本应用无关。
+4. 引导页（SetupActivity）英文文案未截图验证：模拟器上本应用已是默认桌面，打开引导页会立即跳回桌面，无法停留截图；其文案走同一套 strings.xml 资源机制（其余全部界面已实测英文）。
+5. 测试结束后模拟器系统语言仍为简体中文（首选列表里多了一条「不可作为系统语言使用」的 English 条目，不影响系统语言，可在系统设置中自行移除）。
+
