@@ -15,7 +15,7 @@
 - **跳舞中姿势预览**：左下角火柴人实时预览当前动作（含球轨迹），顶栏「下一个」随时换下一曲
 - **在线更新**：设置页显示当前版本与 GitHub 地址；「检查更新」对比 GitHub Releases 最新版，一键下载并拉起系统安装器；**下载慢/失败时自动切换镜像加速**；启动时静默检查，有新版本设置按钮亮红点
 - **中英双语**：界面与动作名随系统语言（Android 13+ 可在「应用语言」里单独设置）；**设置页内也可直接选语言**（跟随系统 / 简体中文 / English，即时生效）
-- **官方网站**：https://paipiange.com/mobiledance/index.html （源码 `website/index.html`，含 APK 下载与镜像入口）
+- **官方网站**：https://paipiange.com/mobiledance/index.html （源码 `website/index.html`，含 APK 下载、镜像与夸克网盘入口）
 
 ## 快速开始
 
@@ -39,7 +39,7 @@
 
 ### 安装（真机 / 模拟器通用）
 
-1. 下载 APK：GitHub Releases 页 https://github.com/paipiange/mobiledance/releases 选择最新版本下载 APK（或用下面命令安装本机构建产物）。
+1. 下载 APK：GitHub Releases 页 https://github.com/paipiange/mobiledance/releases 选择最新版本下载 APK；国内网络也可用夸克网盘 https://pan.quark.cn/s/4096b288570a （手动维护，版本更新时同步上传；或用下面命令安装本机构建产物）。
 2. 手机上允许「安装未知来源应用」（首次安装时系统会引导，或在 系统设置 → 应用 → 特殊应用权限 → 安装未知应用 中授权）。此权限仅用于安装本应用的后续更新。
 3. 打开应用，点「设置为默认桌面」；系统弹出「默认桌面」选择时选 **MobileDance**（或按引导去系统桌面设置中切换）。
 4. 桌面顶栏点「开始蹦迪」；顶栏「应用」开抽屉；「设置」调动作/速度等。
@@ -116,7 +116,7 @@ app/
 docs/                  SPEC 规格、架构说明、测试报告、素材来源
 tools/generate_motions.py   动作素材生成器（自研，MIT，含 124 个动作与内置校验）
 keystore/              共享调试签名（本地与 CI 一致）
-website/index.html     官方网站（自包含单文件：APK 下载 + 镜像 + 安装说明，中英切换）
+website/index.html     官方网站（自包含单文件：APK 下载 + 镜像 + 夸克网盘 + 安装说明，中英切换）
 .github/workflows/     CI：单测 + 构建 + tag 自动发布 APK
 ```
 
@@ -136,8 +136,8 @@ website/index.html     官方网站（自包含单文件：APK 下载 + 镜像 +
 **MobileDance** turns your phone's home screen into a stage: real app icons gather into a human figure, dance to the beat (basketball, poses, ball tricks), then return to their places. Icons stay real app shortcuts the whole time.
 
 - Native Kotlin (no WebView/Flutter), offline dancing, real HOME launcher (ROLE_HOME), Room-backed layout, drawer with pinyin search, long-press icon menu, 124 built-in original motions (CC BY 4.0), auto-play, posture preview, bilingual UI (zh/en, per-app language on Android 13+, or switch inside Settings), back button on the Settings page.
-- Official website: https://paipiange.com/mobiledance/index.html (source: `website/index.html`, with APK download + mirror links).
+- Official website: https://paipiange.com/mobiledance/index.html (source: `website/index.html`, with APK download + mirror + Quark netdisk links).
 - Online update via GitHub Releases with automatic mirror fallback (`gh-proxy.com` → `ghproxy.net` → `ghfast.top`) when the direct download is slow or fails; silent update check at startup with a red badge on the Settings button.
-- Build: `./gradlew :app:assembleDebug` (JDK 17). Install: download the APK from [Releases](https://github.com/paipiange/mobiledance/releases), allow "install unknown apps" (used only for installing this app's updates), open the app and set it as default home.
+- Build: `./gradlew :app:assembleDebug` (JDK 17). Install: download the APK from [Releases](https://github.com/paipiange/mobiledance/releases) or the Quark netdisk (https://pan.quark.cn/s/4096b288570a, manually maintained), allow "install unknown apps" (used only for installing this app's updates), open the app and set it as default home.
 - **Honest test status**: fully verified on a MuMu emulator (Android 15, portrait). **Not yet tested on a real device** — please report issues with device model and Android version.
 - License: MIT (code & generator), CC BY 4.0 (motion assets). Original author: paipiange (拍片哥) — derivatives must retain attribution (see `NOTICE.md`). Privacy: no data collection; only update checks go online (`PRIVACY.md`).
