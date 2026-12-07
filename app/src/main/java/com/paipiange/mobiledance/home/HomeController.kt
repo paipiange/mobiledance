@@ -105,6 +105,12 @@ class HomeController(
     private val icons = HashMap<AppKey, Drawable>()
     private val loadingKeys = HashSet<AppKey>()
 
+    /** 各包 lastUpdateTime 快照：变化即作废该包内存图标缓存并重载（应用更新换图标场景）。 */
+    private val packageTimes = HashMap<String, Long>()
+    /** 图标加载代次：包缓存作废时递增，使在途的旧加载结果作废。 */
+    private val iconStamps = HashMap<AppKey, Long>()
+    private var stampCounter = 0L
+
     private data class LayoutState(
         val pages: List<WorkspacePageEntity>,
         val items: Map<String, List<WorkspaceItemEntity>>,
@@ -243,7 +249,8 @@ class HomeController(
             activity,
             onLaunch = { app -> launchApp(app.key, null) },
             onAddToDesktop = { app -> addFromDrawer(app) },
-            loadIcon = { app, iv -> loadIconInto(app.key, iv) }
+            loadIcon = { app, iv -> loadIconInto(app.key, iv) },
+            onRefresh = { refreshAllIcons() }
         )
 
         root.addView(content, FrameLayout.LayoutParams(
@@ -355,8 +362,36 @@ class HomeController(
         for (app in catalog.apps) labels[app.key] = app.label
         val gone = icons.keys - labels.keys
         for (k in gone) icons.remove(k)
+        // 广播错过（进程死亡期间卸载/禁用）：目录中已不存在的布局项在这里兜底清理
+        val danglingPkgs = HashSet<String>()
+        lastState?.let { state ->
+            fun scan(item: WorkspaceItemEntity) {
+                val k = AppKey(item.componentFlat, item.userSerial)
+                if (k !in labels) danglingPkgs.add(item.componentFlat.substringBefore('/'))
+            }
+            state.dockItems.forEach { scan(it) }
+            for ((_, items) in state.items) items.forEach { scan(it) }
+        }
+        if (danglingPkgs.isNotEmpty()) {
+            activity.lifecycleScope.launch {
+                for (p in danglingPkgs) layoutRepo.removePackage(p)
+                layoutRepo.prunePages()
+            }
+        }
+        // 包更新时间变化 → 作废该包图标缓存（应用更新/重装换图标）
+        var iconsChanged = false
+        for ((pkg, t) in catalog.packageTimes) {
+            val prev = packageTimes[pkg]
+            if (prev != null && prev != t) {
+                refreshIconsForPackage(pkg)
+                iconsChanged = true
+            }
+        }
+        packageTimes.clear()
+        packageTimes.putAll(catalog.packageTimes)
         loadingKeys.clear()
         drawer.setApps(catalog.apps)
+        if (iconsChanged) drawer.refreshIcons()
         // 为工作区与 Dock 的每个 key 异步加载图标
         val needed = HashSet<AppKey>()
         lastState?.let { state ->
@@ -369,7 +404,29 @@ class HomeController(
         lastState?.let { render(it) }
     }
 
+    /** 包更新：清掉该包内存图标与位图缓存，逐 key 抬升代次让旧的在途加载作废。 */
+    private fun refreshIconsForPackage(pkg: String) {
+        val prefix = "$pkg/"
+        for (k in icons.keys.toList().filter { it.componentFlat.startsWith(prefix) }) {
+            icons.remove(k)
+            iconStamps[k] = ++stampCounter
+            loadingKeys.remove(k)
+        }
+        iconCache.evictPackage(pkg)
+    }
+
+    /** 手动全量刷新（抽屉「刷新」按钮）：清空全部图标缓存重新加载。 */
+    fun refreshAllIcons() {
+        iconCache.clear()
+        icons.clear()
+        loadingKeys.clear()
+        for (k in iconStamps.keys.toList()) iconStamps[k] = ++stampCounter
+        drawer.refreshIcons()
+        appRepo.refresh()
+    }
+
     private fun loadIconInto(key: AppKey, intoView: View?) {
+        val stamp = iconStamps[key] ?: 0L
         if (loadingKeys.contains(key)) {
             icons[key]?.let { d -> if (intoView is android.widget.ImageView) intoView.setImageDrawable(d) }
             return
@@ -382,6 +439,8 @@ class HomeController(
                 val bmp = iconCache.loadIcon(info, key)
                 BitmapDrawable(activity.resources, bmp)
             }
+            // 包已更新（代次变了）：丢弃本次旧图标，等待新加载
+            if ((iconStamps[key] ?: 0L) != stamp) return@launch
             icons[key] = drawable
             if (intoView is android.widget.ImageView) {
                 if (intoView.tag == key.componentFlat) intoView.setImageDrawable(drawable)
@@ -550,6 +609,7 @@ class HomeController(
 
     fun openDrawer() {
         danceController?.stopForDrawer()
+        appRepo.refresh() // 打开抽屉即全量校对应用目录（新增/卸载/更新即时可见）
         drawer.open()
     }
 

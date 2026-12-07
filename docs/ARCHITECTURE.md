@@ -70,7 +70,8 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 ## 模块：桌面（Home）
 
 - **真实 HOME**：`HomeRoleController` 用 RoleManager 请求/校验 ROLE_HOME（首启引导 SetupActivity），失败回退 `Settings.ACTION_HOME_SETTINGS`。
-- **应用数据**：`AndroidAppRepository`（LauncherApps.getActivityList）+ 应用启动（startActivity 到目标 Activity，失败回退 launchIntent）、图标缓存（IconCache，按 drawable 内存缓存）。
+- **应用数据**：`AndroidAppRepository`（LauncherApps.getActivityList + 包事件回调实现增删自动刷新；`AppCatalog.packageTimes` 在 IO 线程采集各包 lastUpdateTime 快照，供主线程零 Binder 调用地检测应用更新）+ 应用启动（startActivity 到目标 Activity，失败回退 launchIntent）、图标缓存（IconCache 位图缓存，键含包 lastUpdateTime，提供 `evictPackage()`）。
+- **图标刷新**：双层缓存失效（IconCache 位图层 + HomeController Drawable 层）——包更新时间变化即作废重载，逐 key 印章丢弃过期在途加载；进程死亡错过的卸载广播由目录校对时的悬空 AppKey 修剪兜底；抽屉「刷新」按钮一键全量重载。
 - **布局持久化**：Room（`LauncherDatabase`）：页面、单元格（packageName/activityName/label/坐标）、Dock、抽屉隐藏项；`LayoutRepository` 统一读写。
 - **拖拽**：DragHost 抽象（页面/Dock/抽屉各自实现），DragController 统一处理拖动影子、目标判定、落位回写与持久化。
 - **设置**：DataStore Preferences（`SettingsRepository`）——动作 id、自动连播、速度、舞台大小、图标数、BPM、显示标签、性能锁、低功耗。动作选择为下拉列表（ListPopupWindow，自动连播 + 103 动作，带时长/含球标注）。

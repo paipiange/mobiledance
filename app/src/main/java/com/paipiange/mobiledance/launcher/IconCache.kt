@@ -39,6 +39,14 @@ class IconCache(private val context: Context) {
 
     fun clear() = cache.evictAll()
 
+    /** 某包变更（更新/重装）后作废其全部位图，下次加载用新的 lastUpdateTime 键重取。 */
+    fun evictPackage(packageName: String) {
+        val prefix = "$packageName/"
+        for (k in cache.snapshot().keys) {
+            if (k.startsWith(prefix)) cache.remove(k)
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun lastUpdateTime(info: LauncherActivityInfo): Long = runCatching {
         context.packageManager.getPackageInfo(info.applicationInfo.packageName, 0).lastUpdateTime

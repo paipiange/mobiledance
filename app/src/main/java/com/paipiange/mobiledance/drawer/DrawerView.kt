@@ -28,7 +28,8 @@ class DrawerView(
     context: Context,
     private val onLaunch: (LaunchableApp) -> Unit,
     private val onAddToDesktop: (LaunchableApp) -> Unit,
-    private val loadIcon: (LaunchableApp, ImageView) -> Unit
+    private val loadIcon: (LaunchableApp, ImageView) -> Unit,
+    private val onRefresh: () -> Unit
 ) : FrameLayout(context) {
 
     private val panel = LinearLayout(context).apply {
@@ -89,7 +90,16 @@ class DrawerView(
             isClickable = true
             setOnClickListener { close() }
         }
+        val refreshBtn = TextView(context).apply {
+            text = "刷新"
+            setTextColor(Color.rgb(180, 160, 255))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(16), dp(10), 0, dp(10))
+            isClickable = true
+            setOnClickListener { onRefresh() }
+        }
         titleRow.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        titleRow.addView(refreshBtn)
         titleRow.addView(closeBtn)
         panel.addView(titleRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         panel.addView(searchBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -107,6 +117,11 @@ class DrawerView(
     fun setApps(apps: List<LaunchableApp>) {
         allApps = apps
         filter()
+    }
+
+    /** 全量重绑可见项（图标/标签刷新后调用；DiffUtil 对相同内容不会自动重绑）。 */
+    fun refreshIcons() {
+        adapter.notifyDataSetChanged()
     }
 
     private fun filter() {

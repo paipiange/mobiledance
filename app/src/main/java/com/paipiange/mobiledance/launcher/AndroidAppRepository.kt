@@ -23,7 +23,9 @@ data class LaunchableApp(val key: AppKey, val label: String)
 
 data class AppCatalog(
     val apps: List<LaunchableApp>,
-    val infos: Map<AppKey, LauncherActivityInfo>
+    val infos: Map<AppKey, LauncherActivityInfo>,
+    /** 各包 lastUpdateTime 快照（IO 线程采集），供图标缓存变化检测。 */
+    val packageTimes: Map<String, Long> = emptyMap()
 )
 
 /**
@@ -90,7 +92,16 @@ class AndroidAppRepository(private val context: Context) {
                 if (byLabel != 0) byLabel else a.key.componentFlat.compareTo(b.key.componentFlat)
             }
         )
-        return AppCatalog(apps, infos.associateBy { AppKey(it.componentName.flattenToString(), userSerial) })
+        val packageTimes = infos.map { it.componentName.packageName }.distinct().associateWith { pkg ->
+            @Suppress("DEPRECATION")
+            runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }
+                .getOrDefault(0L)
+        }
+        return AppCatalog(
+            apps,
+            infos.associateBy { AppKey(it.componentName.flattenToString(), userSerial) },
+            packageTimes
+        )
     }
 
     fun infoFor(key: AppKey): LauncherActivityInfo? = _catalog.value.infos[key]
