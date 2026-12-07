@@ -37,7 +37,7 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 
 ## 动作素材（124 个，全部原创参数化生成）
 
-`tools/generate_motions.py`（MIT）生成 `app/src/main/assets/motions/`：
+`tools/generate_motions.py`（MIT）生成 `app/src/main/assets/motions/`（素材本身为 CC BY 4.0 署名许可）：
 
 - **4 个基础动作**：idle 静立呼吸 / wave 摆臂挥手 / squat 深蹲律动 / basketball 篮球运球（8s 含球，目录第一位）。
 - **120 个姿势** `pose_001..pose_120`：16 个舞步家族（摇摆/挥手/弹跳/深蹲/出拳/举手/扭腰/画圈胯/点步/点头/振翅/划船/开合跳/擦玻璃/骑马/手势舞）× 7 个种子变体 + 8 个球类技巧（高低/左右/变速运球、抛接、绕腰转球），球类均匀穿插。

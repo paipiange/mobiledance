@@ -25,7 +25,8 @@ MobileDance 采用**路线 A：独立自制**（详见 `docs/SPEC.md` 第 17 节
 
 ## 许可
 
-- 动作素材与生成脚本：MIT（随本项目仓库）。
+- 动作素材：CC BY 4.0（署名许可，全文见 `LICENSE-ASSETS.md`；署名要求见 `NOTICE.md`，原作者 paipiange）。
+- 生成脚本与代码：MIT（见 `LICENSE`）。
 - 未使用 desktopdance 等任何第三方动作素材（路线 B 明确未采用）。
 
 ## 依赖的第三方库（仅代码依赖，无素材）

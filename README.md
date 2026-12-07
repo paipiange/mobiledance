@@ -10,7 +10,7 @@
 - 舞蹈全程离线运行；仅「检查更新」联网访问 GitHub Releases
 - 真实桌面：工作区、Dock、抽屉（支持**拼音搜索**）、拖拽排序、长按菜单（移除/应用信息/卸载）、布局持久化
 - 独立自研舞蹈引擎 `dance-core`（JVM 纯模块，58 个单元测试）
-- 原创动作素材（程序化生成，MIT 许可，无第三方动作素材）
+- 原创动作素材（程序化生成，CC BY 4.0 署名许可，无第三方动作素材）
 - **124 个内置动作**：120 个姿势（16 个舞步家族 + 球类技巧）+ 4 个基础动作；设置页下拉任选一个，也可**自动连播**依次跳完
 - **跳舞中姿势预览**：左下角火柴人实时预览当前动作（含球轨迹），顶栏「下一个」随时换下一曲
 - **在线更新**：设置页显示当前版本与 GitHub 地址；「检查更新」对比 GitHub Releases 最新版，一键下载并拉起系统安装器；**下载慢/失败时自动切换镜像加速**；启动时静默检查，有新版本设置按钮亮红点
@@ -124,7 +124,8 @@ website/index.html     官方网站（自包含单文件：APK 下载 + 镜像 +
 
 ## 许可
 
-- 代码与素材：MIT（详见 `LICENSE`、`docs/ASSET_PROVENANCE.md`）
+- 代码与生成脚本：MIT（详见 `LICENSE`）；动作素材：CC BY 4.0（详见 `LICENSE-ASSETS.md`）
+- 署名：原作者 **paipiange（拍片哥）**；任何使用、修改、再分发或衍生作品须保留原作者署名（详见 `NOTICE.md`）
 - 隐私：舞蹈全程离线、零数据收集；仅更新检查联网（详见 `PRIVACY.md`）
 
 ---
@@ -134,9 +135,9 @@ website/index.html     官方网站（自包含单文件：APK 下载 + 镜像 +
 
 **MobileDance** turns your phone's home screen into a stage: real app icons gather into a human figure, dance to the beat (basketball, poses, ball tricks), then return to their places. Icons stay real app shortcuts the whole time.
 
-- Native Kotlin (no WebView/Flutter), offline dancing, real HOME launcher (ROLE_HOME), Room-backed layout, drawer with pinyin search, long-press icon menu, 124 built-in original motions (MIT), auto-play, posture preview, bilingual UI (zh/en, per-app language on Android 13+, or switch inside Settings), back button on the Settings page.
+- Native Kotlin (no WebView/Flutter), offline dancing, real HOME launcher (ROLE_HOME), Room-backed layout, drawer with pinyin search, long-press icon menu, 124 built-in original motions (CC BY 4.0), auto-play, posture preview, bilingual UI (zh/en, per-app language on Android 13+, or switch inside Settings), back button on the Settings page.
 - Official website: https://paipiange.com/mobiledance/index.html (source: `website/index.html`, with APK download + mirror links).
 - Online update via GitHub Releases with automatic mirror fallback (`gh-proxy.com` → `ghproxy.net` → `ghfast.top`) when the direct download is slow or fails; silent update check at startup with a red badge on the Settings button.
 - Build: `./gradlew :app:assembleDebug` (JDK 17). Install: download the APK from [Releases](https://github.com/paipiange/mobiledance/releases), allow "install unknown apps" (used only for installing this app's updates), open the app and set it as default home.
 - **Honest test status**: fully verified on a MuMu emulator (Android 15, portrait). **Not yet tested on a real device** — please report issues with device model and Android version.
-- License: MIT (code & assets). Privacy: no data collection; only update checks go online (`PRIVACY.md`).
+- License: MIT (code & generator), CC BY 4.0 (motion assets). Original author: paipiange (拍片哥) — derivatives must retain attribution (see `NOTICE.md`). Privacy: no data collection; only update checks go online (`PRIVACY.md`).

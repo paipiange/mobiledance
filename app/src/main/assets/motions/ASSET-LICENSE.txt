@@ -1,0 +1,12 @@
+拍片哥手机桌面蹦迪 — 动作素材
+MobileDance — Motion Assets
+
+原作者 / Original author: paipiange（拍片哥）
+许可 / License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+全文 / Full text: 仓库根目录 LICENSE-ASSETS.md 或
+  https://creativecommons.org/licenses/by/4.0/legalcode
+
+使用、修改或再分发本目录下的动作素材，必须保留原作者署名与版权声明。
+Any use, modification, or redistribution of the motion assets in this
+directory must retain attribution to the original author and the
+copyright notice.
