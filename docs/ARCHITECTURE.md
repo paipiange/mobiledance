@@ -35,6 +35,16 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 
 58 个单元测试覆盖：解析校验、循环采样、槽位分配边界（4/25 拒绝）、舞台边界、角度钳制、球自旋、确定性等。
 
+## 动作素材（103 个，全部原创参数化生成）
+
+`tools/generate_motions.py`（MIT）生成 `app/src/main/assets/motions/`：
+
+- **4 个基础动作**：idle 静立呼吸 / wave 摆臂挥手 / squat 深蹲律动 / basketball 篮球运球（8s 含球）。
+- **99 个姿势** `pose_001..pose_099`：13 个舞步家族（摇摆/挥手/弹跳/深蹲/出拳/举手/扭腰/画圈胯/点步/点头/振翅/划船/开合跳）× 7 个种子变体 + 8 个球类技巧（高低/左右/变速运球、抛接、绕腰转球）。
+- 全部 120 BPM 参考节拍、15fps；**所有驱动波形为整周期正弦 → 循环首尾姿态一致（无缝缝合）**；球类动作的拍球/抛球/绕圈周期均整除时长。
+- 生成器内置校验（与 MotionParser 规则对齐：17 关节、坐标范围、时间严格递增、球字段、首末帧缝合），校验失败即抛错。
+- **`motions/index.json` 目录**：{id, name, hasBall, durationSec} 列表，供设置页渲染选择列表与自动连播的播放顺序（球类动作均匀穿插，避免连播单调）。
+
 ## 模块：舞蹈控制（DanceController）
 
 状态机：`IDLE → GATHERING → DANCING ⇄ PAUSED → RETURNING → IDLE`

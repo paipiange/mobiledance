@@ -5,6 +5,23 @@ import android.util.Log
 import com.paipiange.dancecore.model.MotionClip
 import com.paipiange.dancecore.motion.MotionParseException
 import com.paipiange.dancecore.motion.MotionParser
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** 动作目录条目（motions/index.json）。 */
+@Serializable
+data class MotionCatalogEntry(
+    val id: String,
+    val name: String,
+    val hasBall: Boolean = false,
+    val durationSec: Float = 0f
+)
+
+@Serializable
+private data class MotionCatalogDto(
+    val schemaVersion: Int = 1,
+    val entries: List<MotionCatalogEntry> = emptyList()
+)
 
 /**
  * 内置动作素材加载：assets/motions/<id>.json。
@@ -22,6 +39,22 @@ class MotionAssetRepository(context: Context) {
 
     private val assets = context.assets
     private val cache = HashMap<String, MotionClip?>()
+    private var cachedCatalog: List<MotionCatalogEntry>? = null
+
+    /** 全部内置动作目录（设置页选择、自动连播顺序）。读取失败返回空列表。 */
+    fun catalog(): List<MotionCatalogEntry> {
+        cachedCatalog?.let { return it }
+        val list = try {
+            val text = assets.open("motions/index.json").bufferedReader().use { it.readText() }
+            Json { ignoreUnknownKeys = true }
+                .decodeFromString(MotionCatalogDto.serializer(), text).entries
+        } catch (e: Exception) {
+            Log.w(TAG, "motions/index.json 读取失败", e)
+            emptyList()
+        }
+        cachedCatalog = list
+        return list
+    }
 
     fun load(motionId: String): MotionClip? {
         cache[motionId]?.let { return it }

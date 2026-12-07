@@ -16,6 +16,8 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.paipiange.mobiledance.dance.MotionAssetRepository
+import com.paipiange.mobiledance.dance.MotionCatalogEntry
 import com.paipiange.mobiledance.launcher.HomeRoleController
 import com.paipiange.mobiledance.storage.LauncherSettings
 import com.paipiange.mobiledance.storage.SettingsRepository
@@ -23,27 +25,22 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * 设置页（M4）：动作、速度、舞台比例、参与图标数、固定节拍、
- * 显示标签、表演锁、减少动效；以及系统桌面设置与许可证入口。
+ * 设置页（M4）：动作（103 个内置姿势 + 自动连播）、速度、舞台比例、参与图标数、
+ * 固定节拍、显示标签、表演锁、减少动效；以及系统桌面设置与许可证入口。
  * 全部写入 DataStore；速度与减少动效即时生效，其余下次开始跳舞时生效。
  */
 class SettingsActivity : AppCompatActivity() {
 
-    private data class MotionChoice(val id: String, val label: String, val desc: String)
-
-    private val motions = listOf(
-        MotionChoice("basketball", "篮球运球", "8 秒 · 含篮球轨迹 · 至少 6 个图标"),
-        MotionChoice("idle", "静立呼吸", "4 秒 · 舒缓摇摆 · 至少 5 个图标"),
-        MotionChoice("wave", "摆臂挥手", "4 秒 · 手臂波浪 · 至少 5 个图标"),
-        MotionChoice("squat", "深蹲律动", "4 秒 · 双次下蹲 · 至少 5 个图标")
-    )
+    private companion object {
+        const val AUTO_KEY = "__auto_play__"
+    }
 
     private lateinit var repo: SettingsRepository
     private lateinit var speedLabel: TextView
     private lateinit var stageLabel: TextView
     private lateinit var countLabel: TextView
     private lateinit var bpmLabel: TextView
-    private val motionButtons = LinkedHashMap<String, Button>()
+    private val selectionButtons = LinkedHashMap<String, Button>()
     private val controlBinders = ArrayList<(LauncherSettings) -> Unit>()
     private var currentSettings = LauncherSettings()
     private var syncing = false
@@ -59,8 +56,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun render(s: LauncherSettings) {
         currentSettings = s
-        for ((id, b) in motionButtons) {
-            val selected = id == s.motionId
+        for ((id, b) in selectionButtons) {
+            val selected = if (id == AUTO_KEY) s.autoPlay else (!s.autoPlay && id == s.motionId)
             b.setTextColor(if (selected) Color.WHITE else Color.rgb(180, 160, 255))
             (b.background as? GradientDrawable)?.let { g ->
                 if (selected) {
@@ -101,20 +98,29 @@ class SettingsActivity : AppCompatActivity() {
         }
         content.addView(title)
         content.addView(sectionLabel("动作（停止后更换，下次开始生效）"))
-        for (m in motions) {
-            val b = makeChoiceButton(m.label)
-            b.setOnClickListener {
-                lifecycleScope.launch { repo.setMotionId(m.id) }
+        val autoBtn = makeChoiceButton("自动连播 · 依次跳完全部姿势")
+        autoBtn.setOnClickListener {
+            lifecycleScope.launch { repo.setAutoPlay(true) }
+        }
+        selectionButtons[AUTO_KEY] = autoBtn
+        content.addView(autoBtn, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+        for (m in loadCatalog()) {
+            val label = buildString {
+                append(m.name)
+                if (m.durationSec > 0f) append(" · ${m.durationSec.toInt()}秒")
+                if (m.hasBall) append(" · 含球")
             }
-            motionButtons[m.id] = b
+            val b = makeChoiceButton(label)
+            b.setOnClickListener {
+                lifecycleScope.launch {
+                    repo.setMotionId(m.id)
+                    repo.setAutoPlay(false)
+                }
+            }
+            selectionButtons[m.id] = b
             content.addView(b, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
-            val desc = TextView(this).apply {
-                text = m.desc
-                setTextColor(Color.argb(170, 255, 255, 255))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            }
-            content.addView(desc)
         }
 
         content.addView(sectionLabel("速度（0.5×–2.0×，即时生效）"))
@@ -189,7 +195,7 @@ class SettingsActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(10) })
 
         val note = TextView(this).apply {
-            text = "所有素材为原创参数化生成（MIT）；应用离线运行，不采集任何数据。"
+            text = "内置 103 个原创动作（99 个姿势 + 4 个基础动作），参数化生成（MIT）；应用离线运行，不采集任何数据。"
             setTextColor(Color.argb(150, 255, 255, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -274,6 +280,18 @@ class SettingsActivity : AppCompatActivity() {
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
         }
+
+    /** 动作目录来自 assets/motions/index.json；缺失时兜底为原始 4 个动作。 */
+    private fun loadCatalog(): List<MotionCatalogEntry> {
+        val catalog = MotionAssetRepository(this).catalog()
+        if (catalog.isNotEmpty()) return catalog
+        return listOf(
+            MotionCatalogEntry("basketball", "篮球运球", true, 8f),
+            MotionCatalogEntry("idle", "静立呼吸", false, 4f),
+            MotionCatalogEntry("wave", "摆臂挥手", false, 4f),
+            MotionCatalogEntry("squat", "深蹲律动", false, 4f)
+        )
+    }
 
     private fun showLicense() {
         androidx.appcompat.app.AlertDialog.Builder(this)

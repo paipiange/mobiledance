@@ -44,22 +44,28 @@ class DanceController(
         private const val TAG = "DanceController"
         private const val GATHER_SEC = 0.65f
         private const val RETURN_SEC = 0.45f
+        private const val MORPH_SEC = 0.6f
         private const val MAX_FRAME_DT = 0.1f
         private const val LOW_ALPHA = 0.3f
         private const val REDUCE_MOTION_INTERVAL_NANOS = 33_000_000L
     }
 
     private class Session(
-        val clip: MotionClip,
-        val engine: DanceEngine,
-        val bodyViews: List<IconView>,
-        val ballView: IconView?,
+        var clip: MotionClip,
+        var engine: DanceEngine,
+        /** 全部参与图标（原始排序），跨剪辑切换时不变。 */
+        val participants: List<IconView>,
+        var bodyViews: List<IconView>,
+        var ballView: IconView?,
         /** [i*2]=anchorX [i*2+1]=anchorY，顺序 = bodyViews + ball。 */
-        val anchors: FloatArray,
+        var anchors: FloatArray,
         val current: PoseBuffer,
         val target: PoseBuffer,
         val fromPose: PoseBuffer,
-        val anchorsPose: PoseBuffer
+        val anchorsPose: PoseBuffer,
+        val stageW: Float,
+        val stageH: Float,
+        val iconW: Float
     )
 
     private var state = DanceState.IDLE
@@ -69,6 +75,13 @@ class DanceController(
     private var returnElapsed = 0f
     private var lastFrameNanos = 0L
     private var speed = 1f
+
+    /** 自动连播：playlist = 目录顺序动作 id；morph 平滑过渡到下一曲。 */
+    private var autoPlay = false
+    private var playlist: List<String> = emptyList()
+    private var playlistIndex = -1
+    private var morphing = false
+    private var morphElapsed = 0f
 
     private val scheduler = FrameScheduler(
         render = { nanos -> onFrame(nanos) },
@@ -95,7 +108,20 @@ class DanceController(
             return
         }
         val settings = settingsProvider()
-        val clip = motionRepo.load(settings.motionId)
+        autoPlay = settings.autoPlay
+        playlist = emptyList()
+        playlistIndex = -1
+        if (autoPlay) {
+            val catalog = motionRepo.catalog()
+            if (catalog.isEmpty()) {
+                autoPlay = false
+            } else {
+                playlist = catalog.map { it.id }
+                playlistIndex = playlist.indexOf(settings.motionId).let { if (it >= 0) it else 0 }
+            }
+        }
+        val firstId = if (autoPlay) playlist[playlistIndex] else settings.motionId
+        val clip = motionRepo.load(firstId)
         if (clip == null) {
             onToast("动作素材不可用")
             return
@@ -143,9 +169,13 @@ class DanceController(
             anchorsPose.scale[i] = 1f
         }
         engine.sampleInto(0f, target)
-        session = Session(clip, engine, body, ball, anchors, current, target, fromPose, anchorsPose)
+        session = Session(clip, engine, participants, body, ball, anchors,
+            current, target, fromPose, anchorsPose,
+            sw.toFloat(), sh.toFloat(), iconW)
         clipTime = 0f
         gatherElapsed = 0f
+        morphing = false
+        morphElapsed = 0f
         lastFrameNanos = 0L
         speed = settings.speed
         state = DanceState.GATHERING
@@ -209,6 +239,11 @@ class DanceController(
         clipTime = 0f
         gatherElapsed = 0f
         returnElapsed = 0f
+        autoPlay = false
+        playlist = emptyList()
+        playlistIndex = -1
+        morphing = false
+        morphElapsed = 0f
         if (s != null) restoreViews(s)
         if (wasActive) {
             onActiveChanged(false)
@@ -264,8 +299,21 @@ class DanceController(
                 clipTime += adv
                 s.engine.advanceSpin(dt * st.speed)
                 s.engine.sampleInto(clipTime, s.target)
-                s.current.copyFrom(s.target)
+                if (morphing) {
+                    morphElapsed += dt
+                    val u = smoothstep(morphElapsed / MORPH_SEC)
+                    s.current.lerpInto(s.fromPose, s.target, u)
+                    if (u >= 1f) {
+                        morphing = false
+                        s.current.copyFrom(s.target)
+                    }
+                } else {
+                    s.current.copyFrom(s.target)
+                }
                 applyPose(s, s.current)
+                if (autoPlay && clipTime >= s.clip.durationSec) {
+                    advanceToNextClip(s, clipTime - s.clip.durationSec)
+                }
             }
             DanceState.RETURNING -> {
                 returnElapsed += dt
@@ -286,6 +334,63 @@ class DanceController(
         if (s != null) restoreViews(s)
         onActiveChanged(false)
         onUiState(DanceUiState(active = false))
+    }
+
+    // ---------- 自动连播：剪辑切换 ----------
+
+    /** 当前剪辑播完一轮 → 顺序切换到下一曲（跳过无法加载的，绕圈；无可用则继续循环当前）。 */
+    private fun advanceToNextClip(s: Session, leftover: Float) {
+        if (playlist.isEmpty()) return
+        val start = playlistIndex
+        repeat(playlist.size) {
+            playlistIndex = (playlistIndex + 1) % playlist.size
+            if (playlistIndex == start) return
+            val next = motionRepo.load(playlist[playlistIndex]) ?: return@repeat
+            switchClip(s, next, leftover)
+            return
+        }
+    }
+
+    /**
+     * 换曲：同一批 View 复用，重新分配身体/球与槽位，锚点不变（View 的 left/top
+     * 不受变换影响）；从当前显示姿态 morph 到新曲首姿态，避免跳变。
+     */
+    private fun switchClip(s: Session, next: MotionClip, leftover: Float) {
+        val st = settingsProvider()
+        val participants = s.participants
+        val ball = if (next.hasBall) resolveBall(participants, st.ballItemId) else null
+        val body = if (ball != null) participants.filter { it !== ball } else participants
+        val ordered = body + (ball?.let { listOf(it) } ?: emptyList())
+        val engine = DanceEngine(
+            next, body.size,
+            hasBallIcon = ball != null,
+            stageW = s.stageW, stageH = s.stageH,
+            stageScale = st.stageScale,
+            iconWidthPx = s.iconW
+        )
+        val anchors = FloatArray(ordered.size * 2)
+        for ((i, v) in ordered.withIndex()) {
+            anchors[i * 2] = v.left + v.imageCenterOffsetX()
+            anchors[i * 2 + 1] = v.top + v.imageCenterOffsetY()
+        }
+        s.fromPose.copyFrom(s.current)
+        s.clip = next
+        s.engine = engine
+        s.bodyViews = body
+        s.ballView = ball
+        s.anchors = anchors
+        for (i in ordered.indices) {
+            s.anchorsPose.cx[i] = anchors[i * 2]
+            s.anchorsPose.cy[i] = anchors[i * 2 + 1]
+            s.anchorsPose.rotationDeg[i] = 0f
+            s.anchorsPose.scale[i] = 1f
+        }
+        for (v in body) v.interactionBlocked = false
+        morphing = true
+        morphElapsed = 0f
+        clipTime = leftover.coerceAtLeast(0f)
+        s.engine.sampleInto(clipTime, s.target)
+        onUiState(DanceUiState(active = true, motionName = next.name, speed = speed, paused = false))
     }
 
     private fun syncSpeedFromSettings(s: Session) {
