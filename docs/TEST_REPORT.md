@@ -21,7 +21,7 @@
 | `./gradlew :dance-core:testJvm` | **58/58 通过**（JUnitCore 直跑；Windows 非 ASCII 项目路径下 Gradle test worker 存在 ClassNotFoundException 缺陷，规避方案见 docs/ARCHITECTURE.md） |
 | `./gradlew :dance-core:test` | 内部自动 finalize `testJvm`（dry-run 任务图已确认） |
 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL，产出 app-debug.apk |
-| `aapt dump permissions app-debug.apk` | 无任何用户可见权限（仅 AndroidX 自动生成的签名级自用权限，见 §6） |
+| `aapt dump permissions app-debug.apk` | V1.5 起含 2 项权限：`INTERNET`（仅「检查更新」访问 GitHub Releases）与 `REQUEST_INSTALL_PACKAGES`（在线更新下载后唤起系统安装器）；V1.0–V1.4 无任何用户可见权限（仅 AndroidX 签名级自用权限，见 §6） |
 
 ## 3. 测试矩阵结果总览
 
@@ -44,6 +44,8 @@
 | D10 | 固定非参与图标及 Dock | ✅ PASS（见 §5.10） |
 | P01–P07 | V1.2：103 动作列表 / 单选姿势 / 自动连播 / 含球姿势 / 连播暂停继续 / 停止恢复 / 稳定性 | ✅ PASS（见 §11） |
 | P08–P13 | V1.3：动作下拉列表 / 桌面下一个 / 姿势预览卡 / 连播中手动下一个 / 停止恢复 / 稳定性 | ✅ PASS（见 §12） |
+| U01–U06 | V1.5：改名「拍片哥手机桌面蹦迪」/ 设置页版本与项目地址 / 检查更新双分支 / 在线更新全链路 E2E / 权限变更 | ✅ PASS（见 §14） |
+| U07–U10 | V1.5.1：首次桌面只放用户自己的应用 / Dock 标签截断修复 / 新桌面蹦迪回归 | ✅ PASS（见 §15） |
 | A01 | V1.1 拒绝/撤销内录或音源禁止 | N/A — V1 无内录/音频采集功能，固定 120 BPM，无后台采集残留（见 §6） |
 
 ## 4. H 系列：桌面（HOME）功能
@@ -121,7 +123,7 @@
 
 ## 6. A01 与权限
 
-V1 不包含内录/音频采集功能，无可拒绝/撤销项，固定 120 BPM。应用**无任何用户可见权限**：`aapt dump permissions` 仅有 AndroidX 自动生成的签名级自用权限 `com.paipiange.mobiledance.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（androidx 为动态广播接收器自动注入，不弹窗、不授予第三方），无网络/存储/相机等权限。全程离线，无数据采集。
+V1 不包含内录/音频采集功能，无可拒绝/撤销项，固定 120 BPM。V1.0–V1.4 应用**无任何用户可见权限**：`aapt dump permissions` 仅有 AndroidX 自动生成的签名级自用权限 `com.paipiange.mobiledance.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（androidx 为动态广播接收器自动注入，不弹窗、不授予第三方），无网络/存储/相机等权限。**V1.5 起新增 2 项权限**：`INTERNET`（仅「检查更新」联网访问 GitHub Releases API 与 APK 下载）与 `REQUEST_INSTALL_PACKAGES`（下载完成后唤起系统安装器安装更新，仅此用途）。除「检查更新」外其余功能全程离线，无数据采集、无后台联网。
 
 ## 7. 设置与运动切换
 
@@ -249,3 +251,51 @@ V1 全部 H/D 测试在 MuMu（Android 15）上实测通过；构建、单测、
 | P26 | 现场恢复 | ✅ PASS：重装 v2 并重新长按加回 12 个测试应用，桌面恢复满页 16 图标 |
 
 **竖屏首次实测**：P22-P26 全部在竖屏下通过（蹦迪/恢复/图标刷新/卸载清理），此前「未测竖屏」标注已部分补上；横屏 16 图标满页未复测（模拟器窗口当前为竖屏）。
+
+## 14. V1.5：改名「拍片哥手机桌面蹦迪」+ 在线更新（GitHub Releases）+ 版本/项目地址展示
+
+### 14.1 实现
+
+- **改名**：`app_name` → 「拍片哥手机桌面蹦迪」（aapt 实测 `application-label:'拍片哥手机桌面蹦迪'`）。
+- **设置页「关于与更新」区**：当前版本、项目地址（点击跳转 GitHub）、「检查更新」按钮。
+- **UpdateManager**（零第三方依赖，HttpURLConnection + org.json）：查询 `api.github.com/repos/paipiange/mobiledance/releases/latest`；版本比较为 3 段数字解析（tag 去前缀 v）；APK 下载到 `cache/updates/update-<tag>.apk`（同 tag 同大小复用）；FileProvider（`${applicationId}.fileprovider`）→ `ACTION_VIEW` 唤起系统安装器。
+- **权限变更（如实标注）**：V1.0–V1.4 零用户可见权限；V1.5 起新增 `INTERNET`（仅「检查更新」访问 GitHub Releases）与 `REQUEST_INSTALL_PACKAGES`（仅下载完成后唤起系统安装器）。
+- **版本纪律**：`versionName` 必须等于 Release tag（0.4.0=versionCode 2；0.4.1=versionCode 3，与 0.4.0 代码相同、专用于全链路实测；0.4.2=versionCode 4）。
+
+### 14.2 MuMu 实测（Android 15，竖屏 900×1600）
+
+| 编号 | 项目 | 结果 |
+|---|---|---|
+| U01 | 改名生效 | ✅ PASS：aapt 实测 `application-label='拍片哥手机桌面蹦迪'`；系统安装器更新弹窗标题同此名 |
+| U02 | 设置页版本与项目地址 | ✅ PASS：设置页显示「当前版本 v0.4.0」；点击「项目地址 https://github.com/paipiange/mobiledance」→ Chrome 打开（dumpsys topResumed=ChromeTabbedActivity） |
+| U03 | 检查更新（无新版本分支） | ✅ PASS：latest=v0.3.2 时点击 → toast「已是最新版本 v0.4.0」；升到 0.4.2 后复测 → toast「已是最新版本 v0.4.2」（截屏确认） |
+| U04 | 检查更新（有新版本分支） | ✅ PASS：发布 v0.4.1 后点击 → 弹窗「发现新版本 v0.4.1」+ 标题 + 大小（14.5 MB）+ 更新说明正常渲染；「取消」不动作 |
+| U05 | 在线更新全链路 E2E | ✅ PASS：点「下载并安装」→ ProgressDialog 4%→54%→100% 如实推进 → 系统安装器「要更新此应用吗？」→「更新」→ InstallSuccess；dumpsys 确认 `versionName=0.4.1 versionCode=3`；更新后 HOME 角色保留（`cmd role get-role-holders` 仍为 com.paipiange.mobiledance）、按 Home 正常进入更新后的桌面 |
+| U06 | 稳定性 | ✅ PASS：全程 0 个 FATAL EXCEPTION；单测 58/58 通过 |
+
+### 14.3 未测项（如实标注）
+
+1. **真机未测**（同 §11.3）。
+2. **下载速度慢（已知问题，未修复）**：模拟器访问 GitHub CDN 约 10 KB/s 涓流，15 MB APK 全程约 25 分钟。链路正确（未超时、进度如实），但体验差；后续可考虑镜像加速回退（如 ghproxy 类，未实现）。
+3. 测试期间 MuMu 商店弹层（com.mumu.store 热搜页）曾覆盖桌面一次，与本应用无关，按 Home 排除后继续。
+
+## 15. V1.5.1 修复：首次桌面只放用户自己的应用 + Dock 标签截断
+
+### 15.1 问题与修复
+
+- **用户反馈**：「第一次设置桌面，桌面应用不是用户的应用」。排查定位：首次初始化把目录**全部应用按标签拼音排序**铺满桌面与 Dock（实测 Dock=测试应用01-04、第 1 页=测试应用05-16 + 浏览器/设置/图库/相机等 8 个系统应用，用户自己的应用被埋在后排/第 2 页）。
+- **修复**：首次填充只取**非系统应用**，按**安装时间升序**（先装的在前），最多 2 页；系统应用留在抽屉。`LaunchableApp` 新增 `isSystem`（ApplicationInfo.flags）与 `installTime`（lastUpdateTime）。
+- **附带修复**：Dock 图标原按 `slotWidth×0.6` 测量导致长标签（如「测试应用01」）被截成「测试应用(」；改为按整格宽度测量（图标尺寸仍由格高约束），标签另补 END 省略号优雅截断。
+
+### 15.2 MuMu 实测（Android 15，竖屏 900×1600；`pm clear` 后冷启动）
+
+| 编号 | 项目 | 结果 |
+|---|---|---|
+| U07 | 首次桌面只含用户应用 | ✅ PASS：Dock=拍片哥女装 / TapTap / 测试应用01 / 测试应用02（安装时间升序，用户自己的应用在前）；第 1 页=测试应用03-16；设置/相机/浏览器/图库/文件/虚拟身份管理/应用分身等系统应用不再上桌面（抽屉中仍全部可见） |
+| U08 | Dock 标签截断修复 | ✅ PASS：Dock 完整显示「测试应用01/02」，不再截断 |
+| U09 | 新桌面蹦迪回归 | ✅ PASS：开始蹦迪 → 14 个图标正常起舞（篮球运球），预览卡同步，停止后复位，0 FATAL |
+| U10 | 稳定性 | ✅ PASS：全程 0 个 FATAL EXCEPTION；单测 58/58 通过 |
+
+### 15.3 与规格的差异（如实标注）
+
+SPEC §2.1.3 原要求「读取当前用户可启动的应用构建首次布局」（全部可启动应用自动填充）；按用户反馈改为「只填充用户安装的应用，系统应用留在抽屉」。差异已在代码注释与本报告记录。
