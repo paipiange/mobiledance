@@ -1,6 +1,7 @@
 package com.paipiange.mobiledance.onboarding
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -17,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.paipiange.mobiledance.R
 import com.paipiange.mobiledance.launcher.HomeRoleController
+import com.paipiange.mobiledance.util.AppLocale
 
 /**
  * 引导页：说明默认桌面影响 → 发起 HOME 角色授权。
@@ -27,6 +29,11 @@ class SetupActivity : AppCompatActivity() {
     private lateinit var role: HomeRoleController
     private lateinit var statusView: TextView
     private var openHomePending = false
+    private var uiLangTag: String? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     private val homeRoleRequest = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -36,12 +43,17 @@ class SetupActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        uiLangTag = AppLocale.appliedTag
         role = HomeRoleController(this)
         setContentView(buildUi())
     }
 
     override fun onResume() {
         super.onResume()
+        if (uiLangTag != AppLocale.appliedTag) {
+            recreate()
+            return
+        }
         refreshRoleState()
     }
 

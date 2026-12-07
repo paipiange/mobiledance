@@ -22,6 +22,7 @@ import com.paipiange.mobiledance.launcher.IconCache
 import com.paipiange.mobiledance.onboarding.SetupActivity
 import com.paipiange.mobiledance.storage.LauncherDatabase
 import com.paipiange.mobiledance.storage.LayoutRepository
+import com.paipiange.mobiledance.util.AppLocale
 import com.paipiange.mobiledance.storage.SettingsRepository
 
 /**
@@ -35,6 +36,11 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var home: HomeController
     private lateinit var iconCache: IconCache
     private var redirected = false
+    private var uiLangTag: String? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -52,6 +58,7 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        uiLangTag = AppLocale.appliedTag
         role = HomeRoleController(this)
         if (!role.isRoleHeld()) {
             redirectToSetup()
@@ -115,6 +122,10 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (uiLangTag != AppLocale.appliedTag) {
+            recreate()
+            return
+        }
         if (redirected) return
         if (!role.isRoleHeld()) {
             redirectToSetup()

@@ -401,3 +401,32 @@ SPEC §2.1.3 原要求「读取当前用户可启动的应用构建首次布局�
 4. 启动角标仅在应用进程启动 5 秒后静默检查一次（与既有静默检查策略一致），不是实时推送。
 5. U32 之前 CI 只构建不发布；Release 由标签触发，非标签 push 不产生 Release。
 6. v0.4.7 现已转正为正式 Release：main 版本号对齐 0.4.7（versionCode 9，commit 149cadb），tag `v0.4.7` 指向修复后提交，Release 由 CI 重建并附最新 APK（版本与签名均与 main 构建一致）。
+
+## 19. V1.5.5：应用内多语言设置 + 设置页返回 + 官方网站（v0.4.8）
+
+### 19.1 实现
+
+1. **应用内多语言设置**：新增 `util/AppLocale.kt`——语言偏好存 SharedPreferences（`app_locale/language`，值 system|zh|en，attachBaseContext 阶段必须同步读取，故不用 DataStore）；各 Activity `attachBaseContext` 调 `AppLocale.wrap(base)` 按偏好创建配置上下文并同步 `Locale.setDefault`（动作名、顶栏日期格式随之生效）；每个 Activity 在 onCreate 记录 `appliedTag`、onResume 比对不一致即 `recreate()`。设置页新增「语言」分区：按钮显示当前语言，点击弹出下拉「跟随系统 / 简体中文 / English」（当前项带 ✓），选中即写偏好并重建界面。不影响既有 Android 13+ per-app 语言能力（系统语言仍是默认源）。
+2. **设置页返回按钮**：标题行新增「返回」按钮（finish 退出设置页回桌面）。
+3. **官方网站入口**：设置页「关于与更新」在项目地址下方新增「官方网站 https://paipiange.com/mobiledance/index.html」链接（`UpdateManager.WEBSITE_URL`），点击 `ACTION_VIEW` 拉起浏览器。
+4. **官网页面**：新增 `website/index.html`——自包含单文件官网（深空紫主题与应用一致：星空 canvas + 发光按钮 + CSS 蹦迪图标演示），中文为主、右上角可切英文；APK 下载主按钮走 GitHub Releases 直链（latest/download/app-debug.apk），附 3 个镜像入口（gh-proxy.com / ghproxy.net / ghfast.top）；含功能一览、安装步骤、FAQ、GitHub 链接与「真机未测」诚实声明。用户自行托管至 paipiange.com（或用 GitHub Pages）。
+
+### 19.2 MuMu 实测（Android 15，横屏 1600×900 @240dpi；0.4.8）
+
+| 编号 | 项目 | 结果 |
+|---|---|---|
+| U36 | 语言下拉（初始） | ✅ PASS：设置页语言分区按钮「语言：跟随系统」；点击弹出下拉三项「跟随系统 ✓ / 简体中文 / English」 |
+| U37 | 切英文 | ✅ PASS：选 English → 设置页立即重建为全英文（Back/Settings/Motion/Speed/Stage scale/Participating icons/Fixed tempo/Language…） |
+| U38 | 英文返回桌面 | ✅ PASS：点 Back 回桌面 → 顶栏 Apps/Settings/Start Dance/Exit、日期「Dec 8 Tuesday」全英文 |
+| U39 | 官网链接 | ✅ PASS：设置页点「Official website …」→ logcat 见 `ACTION_VIEW dat=https://paipiange.com/...`，Chrome 前台打开该地址 |
+| U40 | 切回跟随系统 | ✅ PASS：下拉选「Follow system」→ 设置页重建为中文（返回/设置/语言…），桌面顶栏「应用/设置/开始蹦迪/退出」中文 |
+| U41 | 蹦迪回归 | ✅ PASS：开始蹦迪 → 图标群舞（截图像素比对 1834 个采样点变化）、舞蹈顶栏「下一个/2.0×/暂停/停止」正常 → 停止后顶栏恢复 |
+| U42 | 抽屉回归 | ✅ PASS：抽屉「搜索应用」输入 `nvzhuang` 命中「拍片哥女装」 |
+| U43 | 稳定性 | ✅ PASS：全程 logcat 0 个 FATAL EXCEPTION；单元测试 58/58 |
+
+### 19.3 如实标注
+
+1. **真机未测**（同 §11.3）。
+2. 官网页面在模拟器上验证的是「链接正确拉起浏览器」；paipiange.com 的托管与页面渲染效果由用户部署后自行确认（本仓库仅提供 `website/index.html` 源文件）。镜像链接可用性随镜像站运营状态变化（同 §18.4-3）。
+3. 本次模拟器为横屏（1600×900 @240dpi，MuMu 重启后方向恢复横屏），测试坐标均为本次实测新扫描所得，与 §18 竖屏坐标不同。
+4. 「简体中文」选项与「跟随系统」在系统语言为中文时表现一致，未单独截图；其代码路径与 English 完全对称（同一 `AppLocale.wrap` + recreate 链路）。

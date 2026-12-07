@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拍片哥手机桌面蹦迪 — 让手机桌面跳起舞来</title>
+<meta name="description" content="拍片哥手机桌面蹦迪（MobileDance）：把 Android 桌面变成舞台，124 个原创动作，图标跟着节奏跳舞。免费、开源、离线运行。">
+<style>
+  :root {
+    --bg: #16132b;
+    --bg2: #1e1a38;
+    --panel: #2a2250;
+    --primary: #6c4df6;
+    --primary2: #9c6bff;
+    --accent: #b4a0ff;
+    --text: #ffffff;
+    --dim: rgba(255,255,255,.62);
+    --gold: #ffd54f;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+  #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .wrap { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- 顶部 ---------- */
+  header {
+    padding: 26px 0 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20px; }
+  .brand .logo {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--primary), var(--primary2));
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 22px rgba(108,77,246,.55);
+    animation: bounce 2.4s ease-in-out infinite;
+  }
+  .brand .logo svg { width: 26px; height: 26px; }
+  .lang-switch { display: flex; gap: 6px; }
+  .lang-switch button {
+    background: transparent; color: var(--dim); border: 1px solid rgba(180,160,255,.35);
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 13px;
+  }
+  .lang-switch button.on { color: #fff; background: var(--primary); border-color: var(--primary); }
+
+  /* ---------- 首屏 ---------- */
+  .hero { text-align: center; padding: 72px 0 40px; }
+  .hero h1 {
+    font-size: clamp(34px, 6vw, 58px); font-weight: 900; letter-spacing: 1px;
+    background: linear-gradient(90deg, #fff, var(--accent), var(--primary2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero .sub { margin-top: 18px; font-size: 18px; color: var(--dim); }
+  .hero .badges { margin-top: 22px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .badge {
+    padding: 6px 16px; border-radius: 999px; font-size: 13px;
+    background: rgba(108,77,246,.16); border: 1px solid rgba(108,77,246,.45); color: var(--accent);
+  }
+  .cta { margin-top: 40px; display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 16px 34px; border-radius: 16px; font-size: 17px; font-weight: 700;
+    text-decoration: none; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.primary {
+    color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary2));
+    box-shadow: 0 8px 30px rgba(108,77,246,.45);
+  }
+  .btn.primary:hover { box-shadow: 0 12px 40px rgba(108,77,246,.6); }
+  .btn.ghost { color: var(--accent); border: 1.5px solid var(--primary); background: transparent; }
+  .btn.ghost:hover { background: rgba(108,77,246,.12); }
+  .mirrors { margin-top: 18px; font-size: 13px; color: var(--dim); }
+  .mirrors a { color: var(--accent); text-decoration: none; margin: 0 8px; }
+  .mirrors a:hover { text-decoration: underline; }
+  .ver { margin-top: 14px; font-size: 13px; color: var(--gold); }
+
+  /* ---------- 舞蹈图标舞台 ---------- */
+  .stage {
+    margin: 46px auto 0; max-width: 760px; padding: 34px 22px;
+    background: linear-gradient(180deg, var(--bg2), var(--panel));
+    border: 1px solid rgba(180,160,255,.16); border-radius: 26px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35), inset 0 0 60px rgba(108,77,246,.08);
+    overflow: hidden; position: relative;
+  }
+  .stage::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 110%, rgba(108,77,246,.35), transparent 62%);
+  }
+  .stage .floor { text-align: center; position: relative; }
+  .icons {
+    display: flex; justify-content: center; align-items: flex-end; gap: 20px;
+    flex-wrap: wrap; position: relative; min-height: 150px;
+  }
+  .icon {
+    width: 74px; height: 74px; border-radius: 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; position: relative;
+    box-shadow: 0 6px 18px rgba(0,0,0,.4);
+    animation-duration: 1.05s; animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+  }
+  .icon i { font-style: normal; }
+  .icon .lb {
+    position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; color: var(--dim); white-space: nowrap;
+  }
+  .ic1 { background: linear-gradient(135deg,#ff8a65,#ff5252); animation-name: jump1; }
+  .ic2 { background: linear-gradient(135deg,#4dd0e1,#2979ff); animation-name: jump2; animation-delay: .18s; }
+  .ic3 { background: linear-gradient(135deg,#ffd54f,#ff9800); animation-name: jump3; animation-delay: .34s; }
+  .ic4 { background: linear-gradient(135deg,#9575cd,#6c4df6); animation-name: jump1; animation-delay: .5s; }
+  .ic5 { background: linear-gradient(135deg,#81c784,#2e7d32); animation-name: jump2; animation-delay: .66s; }
+  .ic6 { background: linear-gradient(135deg,#f06292,#c2185b); animation-name: jump3; animation-delay: .82s; }
+  @keyframes jump1 { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-46px) rotate(-9deg); } }
+  @keyframes jump2 { 0%,100% { transform: translateY(0) rotate(0deg) scale(1); } 50% { transform: translateY(-36px) rotate(8deg) scale(1.06); } }
+  @keyframes jump3 { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-54px); } 60% { transform: translateY(-12px); } }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+  .stage .cap { margin-top: 34px; text-align: center; font-size: 14px; color: var(--dim); position: relative; }
+
+  /* ---------- 通用分区 ---------- */
+  section { padding: 84px 0 20px; }
+  h2 { font-size: 30px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+  .lede { text-align: center; color: var(--dim); margin-bottom: 40px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .card {
+    background: var(--bg2); border: 1px solid rgba(180,160,255,.14);
+    border-radius: 18px; padding: 24px;
+  }
+  .card .em { font-size: 28px; }
+  .card h3 { font-size: 17px; margin: 12px 0 8px; }
+  .card p { font-size: 14px; color: var(--dim); }
+
+  /* ---------- 下载分区 ---------- */
+  .download-panel {
+    background: linear-gradient(135deg, var(--panel), var(--bg2));
+    border: 1px solid rgba(180,160,255,.2); border-radius: 26px;
+    padding: 46px 30px; text-align: center; max-width: 720px; margin: 0 auto;
+  }
+  .download-panel .big { font-size: 26px; font-weight: 800; }
+  .download-panel .note { margin-top: 20px; font-size: 13px; color: var(--dim); }
+  .steps { max-width: 660px; margin: 46px auto 0; }
+  .step {
+    display: flex; gap: 16px; padding: 18px 0; border-bottom: 1px dashed rgba(180,160,255,.18);
+  }
+  .step:last-child { border-bottom: none; }
+  .step .no {
+    flex: none; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--primary); color: #fff; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .step h4 { font-size: 16px; margin-bottom: 4px; }
+  .step p { font-size: 14px; color: var(--dim); }
+
+  /* ---------- FAQ ---------- */
+  .faq { max-width: 760px; margin: 0 auto; }
+  details {
+    background: var(--bg2); border: 1px solid rgba(180,160,255,.14);
+    border-radius: 14px; padding: 18px 22px; margin-bottom: 12px;
+  }
+  summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+  details p { margin-top: 10px; font-size: 14px; color: var(--dim); }
+  details a { color: var(--accent); }
+
+  /* ---------- 页脚 ---------- */
+  footer { margin-top: 70px; padding: 34px 0 50px; text-align: center; font-size: 13px; color: var(--dim); border-top: 1px solid rgba(180,160,255,.12); }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer .honest {
+    margin-top: 16px; padding: 12px 18px; display: inline-block; border-radius: 12px;
+    background: rgba(255,213,79,.08); border: 1px solid rgba(255,213,79,.3); color: var(--gold);
+  }
+
+  @media (max-width: 640px) {
+    .icon { width: 56px; height: 56px; font-size: 24px; border-radius: 14px; }
+    .icons { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v14M7 8l5 5 5-5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span data-zh>拍片哥手机桌面蹦迪</span><span data-en style="display:none">MobileDance</span>
+    </div>
+    <div class="lang-switch">
+      <button id="btn-zh" class="on" onclick="setLang('zh')">中文</button>
+      <button id="btn-en" onclick="setLang('en')">EN</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <h1 data-zh>让手机桌面<br>跳起舞来</h1>
+    <h1 data-en style="display:none">Make Your Home Screen<br>Dance</h1>
+    <p class="sub" data-zh>把 Android 桌面变成舞台：一键开启，全部应用图标跟着节奏蹦迪</p>
+    <p class="sub" data-en style="display:none">Turn your Android home screen into a stage — every app icon dances to the beat</p>
+    <div class="badges">
+      <span class="badge">🎵 124 个原创动作</span>
+      <span class="badge">🔌 离线运行 · 零广告</span>
+      <span class="badge">📖 开源 MIT</span>
+      <span class="badge">🌐 中文 / English</span>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-zh>下载 APK（最新版）</span><span data-en style="display:none">Download APK (latest)</span>
+      </a>
+      <a class="btn ghost" href="https://github.com/paipiange/mobiledance" target="_blank" rel="noopener">
+        <span data-zh>GitHub 仓库</span><span data-en style="display:none">GitHub Repo</span>
+      </a>
+    </div>
+    <div class="mirrors">
+      <span data-zh>GitHub 慢？试试镜像：</span><span data-en style="display:none">GitHub slow? Try mirrors:</span>
+      <a href="https://gh-proxy.com/https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk" target="_blank" rel="noopener">gh-proxy</a>
+      <a href="https://ghproxy.net/https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk" target="_blank" rel="noopener">ghproxy.net</a>
+      <a href="https://ghfast.top/https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk" target="_blank" rel="noopener">ghfast.top</a>
+    </div>
+    <p class="ver" data-zh>当前版本 v0.4.8 · 支持 Android 10+（API 29+）</p>
+    <p class="ver" data-en style="display:none">Current version v0.4.8 · Android 10+ (API 29+)</p>
+  </div>
+
+  <div class="stage">
+    <div class="floor">
+      <div class="icons">
+        <div class="icon ic1"><i>🏀</i><span class="lb" data-zh>打篮球</span><span class="lb" data-en style="display:none">Basketball</span></div>
+        <div class="icon ic2"><i>📷</i><span class="lb" data-zh>拍片哥女装</span><span class="lb" data-en style="display:none">Dress Up</span></div>
+        <div class="icon ic3"><i>🎮</i><span class="lb" data-zh>TapTap</span><span class="lb" data-en style="display:none">TapTap</span></div>
+        <div class="icon ic4"><i>🪟</i><span class="lb" data-zh>擦玻璃舞</span><span class="lb" data-en style="display:none">Window Clean</span></div>
+        <div class="icon ic5"><i>🐎</i><span class="lb" data-zh>扬鞭骑马</span><span class="lb" data-en style="display:none">Horse Ride</span></div>
+        <div class="icon ic6"><i>👋</i><span class="lb" data-zh>手势舞</span><span class="lb" data-en style="display:none">Hand Dance</span></div>
+      </div>
+      <p class="cap" data-zh>▲ 这就是日常：点「开始蹦迪」，桌面图标立刻舞动（本页为动画演示）</p>
+      <p class="cap" data-en style="display:none">▲ This is the daily view: tap "Start Dancing" and icons groove (animated demo)</p>
+    </div>
+  </div>
+
+  <section>
+    <h2 data-zh>功能一览</h2><h2 data-en style="display:none">Features</h2>
+    <p class="lede" data-zh>一个真正的 Android 桌面（Launcher），而不是锁屏或悬浮窗</p>
+    <p class="lede" data-en style="display:none">A real Android launcher — not a lock screen or overlay</p>
+    <div class="grid">
+      <div class="card"><div class="em">🕺</div><h3 data-zh>124 个原创动作</h3><h3 data-en style="display:none">124 original motions</h3>
+        <p data-zh>120 个姿势 + 4 个基础动作，全部参数化原创生成（MIT），部分动作还带篮球道具。</p>
+        <p data-en style="display:none">120 poses + 4 base motions, all procedurally generated and original (MIT), some with a basketball prop.</p></div>
+      <div class="card"><div class="em">🔁</div><h3 data-zh>自动连播</h3><h3 data-en style="display:none">Auto play</h3>
+        <p data-zh>开启后依次跳完全部姿势；跳舞中可随时「下一个」切曲、调速、暂停、停止。</p>
+        <p data-en style="display:none">Dances through every pose; switch motion, adjust speed, pause or stop anytime.</p></div>
+      <div class="card"><div class="em">🔍</div><h3 data-zh>拼音搜索</h3><h3 data-en style="display:none">Pinyin search</h3>
+        <p data-zh>抽屉里按拼音首字母或全拼搜应用：「nvzhuang」「nz」都能找到拍片哥女装。</p>
+        <p data-en style="display:none">Search apps by pinyin initials or full pinyin in the drawer.</p></div>
+      <div class="card"><div class="em">👆</div><h3 data-zh>长按菜单</h3><h3 data-en style="display:none">Long-press menu</h3>
+        <p data-zh>长按图标弹出菜单：移除 / 应用信息 / 卸载，系统应用自动隐藏卸载项。</p>
+        <p data-en style="display:none">Long-press an icon for Remove / App Info / Uninstall (hidden for system apps).</p></div>
+      <div class="card"><div class="em">⚡</div><h3 data-zh>镜像加速更新</h3><h3 data-en style="display:none">Mirror-accelerated updates</h3>
+        <p data-zh>检查更新自动走 GitHub Releases，直连过慢自动切换国内镜像加速下载。</p>
+        <p data-en style="display:none">Auto update via GitHub Releases; falls back to mirrors when the direct link is slow.</p></div>
+      <div class="card"><div class="em">🌐</div><h3 data-zh>中英双语</h3><h3 data-en style="display:none">Bilingual</h3>
+        <p data-zh>设置页一键切换语言：跟随系统 / 简体中文 / English，界面即时生效。</p>
+        <p data-en style="display:none">Switch language in Settings: Follow system / 简体中文 / English.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-zh>下载安装</h2><h2 data-en style="display:none">Download &amp; Install</h2>
+    <p class="lede" data-zh>需要 Android 10 及以上系统</p>
+    <p class="lede" data-en style="display:none">Requires Android 10 or above</p>
+    <div class="download-panel">
+      <div class="big" data-zh>立即下载 v0.4.8</div>
+      <div class="big" data-en style="display:none">Download v0.4.8</div>
+      <div class="cta" style="margin-top:26px">
+        <a class="btn primary" href="https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span data-zh>GitHub 直链下载</span><span data-en style="display:none">GitHub direct download</span>
+        </a>
+      </div>
+      <div class="cta" style="margin-top:14px">
+        <a class="btn ghost" href="https://gh-proxy.com/https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk" target="_blank" rel="noopener">镜像 1 · gh-proxy.com</a>
+        <a class="btn ghost" href="https://ghproxy.net/https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk" target="_blank" rel="noopener">镜像 2 · ghproxy.net</a>
+        <a class="btn ghost" href="https://ghfast.top/https://github.com/paipiange/mobiledance/releases/latest/download/app-debug.apk" target="_blank" rel="noopener">镜像 3 · ghfast.top</a>
+      </div>
+      <p class="note" data-zh>GitHub 直链下载缓慢或失败时，请使用镜像按钮；也可以到 <a href="https://github.com/paipiange/mobiledance/releases" target="_blank" rel="noopener">Releases 页面</a> 查看全部历史版本。</p>
+      <p class="note" data-en style="display:none">If the direct link is slow, use a mirror; see all versions on the <a href="https://github.com/paipiange/mobiledance/releases" target="_blank" rel="noopener">Releases page</a>.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step"><div class="no">1</div><div>
+        <h4 data-zh>下载 APK</h4><h4 data-en style="display:none">Download the APK</h4>
+        <p data-zh>点击上方任一按钮下载 app-debug.apk（约几 MB）。</p>
+        <p data-en style="display:none">Tap any button above to download app-debug.apk.</p></div></div>
+      <div class="step"><div class="no">2</div><div>
+        <h4 data-zh>安装</h4><h4 data-en style="display:none">Install</h4>
+        <p data-zh>打开 APK，按系统提示允许「安装未知应用」并完成安装。</p>
+        <p data-en style="display:none">Open the APK and allow "install unknown apps" when prompted.</p></div></div>
+      <div class="step"><div class="no">3</div><div>
+        <h4 data-zh>设为默认桌面</h4><h4 data-en style="display:none">Set as default launcher</h4>
+        <p data-zh>首次打开会引导授予「默认桌面」角色；按 HOME 键即可回到蹦迪桌面。想换回原桌面：设置 → 系统桌面设置 中切换。</p>
+        <p data-en style="display:none">The first launch guides you to grant the Home role; press HOME to return. To switch back: Settings → System Launcher Settings.</p></div></div>
+      <div class="step"><div class="no">4</div><div>
+        <h4 data-zh>开始蹦迪</h4><h4 data-en style="display:none">Start dancing</h4>
+        <p data-zh>点顶栏「开始蹦迪」，图标立刻起舞；设置页可换动作、调速、开自动连播。</p>
+        <p data-en style="display:none">Tap "Start Dancing" in the top bar; change motions, speed and auto play in Settings.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-zh>常见问题</h2><h2 data-en style="display:none">FAQ</h2>
+    <div class="faq">
+      <details open>
+        <summary data-zh>会替换掉我原来的桌面吗？</summary>
+        <summary data-en style="display:none">Will it replace my current launcher?</summary>
+        <p data-zh>它就是一个真正的桌面应用，设为默认后按 HOME 会进入蹦迪桌面。随时可以在「设置 → 系统桌面设置」切回原来的桌面，应用数据不会丢失。</p>
+        <p data-en style="display:none">It is a real launcher. Once set as default, HOME opens it. Switch back anytime via Settings → System Launcher Settings; your data stays intact.</p>
+      </details>
+      <details>
+        <summary data-zh>更新是怎么做的？</summary>
+        <summary data-en style="display:none">How do updates work?</summary>
+        <p data-zh>设置页「检查更新」会访问 GitHub Releases 获取最新版；下载时直连过慢会自动切换镜像加速。下载完成后拉起系统安装器，覆盖安装即可，布局和动作选择都会保留。</p>
+        <p data-en style="display:none">"Check for Updates" in Settings queries GitHub Releases; slow downloads auto-switch to a mirror. Install over the old version — layout and motion choices are preserved.</p>
+      </details>
+      <details>
+        <summary data-zh>要什么权限？会不会收集数据？</summary>
+        <summary data-en style="display:none">What permissions and data?</summary>
+        <p data-zh>仅默认桌面角色 + 检查更新联网 + 卸载应用所需权限，其余功能完全离线，不采集任何数据，也没有广告。</p>
+        <p data-en style="display:none">Only the Home role, network for update checks, and uninstall permission. Everything else runs offline — no data collection, no ads.</p>
+      </details>
+      <details>
+        <summary data-zh>源码在哪里？</summary>
+        <summary data-en style="display:none">Where is the source?</summary>
+        <p data-zh>全部开源（MIT）：<a href="https://github.com/paipiange/mobiledance" target="_blank" rel="noopener">github.com/paipiange/mobiledance</a>，包含 124 个动作的生成脚本与完整测试报告。</p>
+        <p data-en style="display:none">Fully open source (MIT): <a href="https://github.com/paipiange/mobiledance" target="_blank" rel="noopener">github.com/paipiange/mobiledance</a>, including the motion generator and the full test report.</p>
+      </details>
+    </div>
+  </section>
+
+  <footer>
+    <p>© 2026 <a href="https://paipiange.com/mobiledance/index.html">paipiange.com/mobiledance</a> · <a href="https://github.com/paipiange/mobiledance" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/paipiange/mobiledance/releases" target="_blank" rel="noopener">Releases</a> · MIT License</p>
+    <div class="honest" data-zh>⚠ 诚实说明：目前仅在 Android 15 模拟器（MuMu）上完整测试过，尚未在真机上验证；如遇问题欢迎到 GitHub 提 Issue。</div>
+    <div class="honest" data-en style="display:none">⚠ Honest note: fully tested only on an Android 15 emulator (MuMu) so far; real devices are not yet verified. Issues welcome on GitHub.</div>
+  </footer>
+</div>
+
+<script>
+  // 星空背景
+  (function () {
+    var c = document.getElementById('stars'), x = c.getContext('2d'), w, h, stars = [];
+    function resize() {
+      w = c.width = window.innerWidth; h = c.height = window.innerHeight;
+      stars = [];
+      var n = Math.floor(w * h / 4200);
+      for (var i = 0; i < n; i++) stars.push({
+        x: Math.random() * w, y: Math.random() * h,
+        r: Math.random() * 1.4 + .3, s: Math.random() * .5 + .15,
+        o: Math.random() * Math.PI * 2
+      });
+    }
+    function draw() {
+      x.clearRect(0, 0, w, h);
+      var t = Date.now() / 1000;
+      for (var i = 0; i < stars.length; i++) {
+        var p = stars[i];
+        var a = .35 + .35 * Math.sin(t * p.s + p.o);
+        x.globalAlpha = Math.max(0, a);
+        x.fillStyle = '#b4a0ff';
+        x.beginPath(); x.arc(p.x, p.y, p.r, 0, Math.PI * 2); x.fill();
+      }
+      x.globalAlpha = 1;
+      requestAnimationFrame(draw);
+    }
+    resize(); draw();
+    window.addEventListener('resize', resize);
+  })();
+
+  // 中英切换
+  function setLang(l) {
+    var zh = (l === 'zh');
+    document.getElementById('btn-zh').className = zh ? 'on' : '';
+    document.getElementById('btn-en').className = zh ? '' : 'on';
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-zh]').forEach(function (el) { el.style.display = zh ? '' : 'none'; });
+    document.querySelectorAll('[data-en]').forEach(function (el) { el.style.display = zh ? 'none' : ''; });
+  }
+</script>
+</body>
+</html>

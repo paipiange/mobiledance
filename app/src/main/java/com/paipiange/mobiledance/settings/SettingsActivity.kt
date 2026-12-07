@@ -1,6 +1,7 @@
 package com.paipiange.mobiledance.settings
 
 import android.app.ProgressDialog
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -31,11 +32,13 @@ import com.paipiange.mobiledance.launcher.HomeRoleController
 import com.paipiange.mobiledance.storage.LauncherSettings
 import com.paipiange.mobiledance.storage.SettingsRepository
 import com.paipiange.mobiledance.update.UpdateManager
+import com.paipiange.mobiledance.util.AppLocale
 import kotlinx.coroutines.launch
 
 /**
  * 设置页（M4）：动作（124 个内置动作下拉选择 + 自动连播）、速度、舞台比例、参与图标数、
- * 固定节拍、显示标签、表演锁、减少动效；以及系统桌面设置与许可证入口。
+ * 固定节拍、语言（跟随系统/中文/英文）、显示标签、表演锁、减少动效；
+ * 以及系统桌面设置、官网/项目地址与许可证入口。返回按钮退出设置。
  * 全部写入 DataStore；速度与减少动效即时生效，其余下次开始跳舞时生效。
  */
 class SettingsActivity : AppCompatActivity() {
@@ -46,6 +49,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var countLabel: TextView
     private lateinit var bpmLabel: TextView
     private lateinit var motionButton: Button
+    private lateinit var languageButton: Button
     private lateinit var autoSwitch: Switch
     private val controlBinders = ArrayList<(LauncherSettings) -> Unit>()
     private var currentSettings = LauncherSettings()
@@ -53,15 +57,26 @@ class SettingsActivity : AppCompatActivity() {
     private var catalog: List<MotionCatalogEntry> = emptyList()
     private val updateManager by lazy { UpdateManager(this) }
     private var updateBusy = false
+    private var uiLangTag: String? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        uiLangTag = AppLocale.appliedTag
         repo = SettingsRepository(applicationContext)
         catalog = loadCatalog()
         setContentView(buildUi())
         lifecycleScope.launch {
             repo.settings.collect { s -> render(s) }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (uiLangTag != AppLocale.appliedTag) recreate()
     }
 
     private fun render(s: LauncherSettings) {
@@ -77,6 +92,7 @@ class SettingsActivity : AppCompatActivity() {
         stageLabel.text = getString(R.string.settings_stage_label, (s.stageScale * 100).toInt())
         countLabel.text = getString(R.string.settings_count_label, s.iconCount)
         bpmLabel.text = getString(R.string.settings_bpm_label, s.fixedBpm)
+        languageButton.text = getString(R.string.settings_language_value, currentLanguageName())
         syncing = true
         for (binder in controlBinders) binder(s)
         syncing = false
@@ -94,13 +110,26 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dp(28))
         }
 
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val backButton = makeButton(getString(R.string.settings_back), primary = false).apply {
+            minWidth = dp(76)
+            setOnClickListener { finish() }
+        }
+        titleRow.addView(backButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
         val title = TextView(this).apply {
             text = getString(R.string.settings_title)
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
             typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(16), 0, 0, 0)
         }
-        content.addView(title)
+        titleRow.addView(title, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        content.addView(titleRow)
         content.addView(sectionLabel(getString(R.string.settings_motion_section)))
         autoSwitch = makeSwitch(getString(R.string.settings_auto_play)) { checked ->
             if (!syncing) lifecycleScope.launch { repo.setAutoPlay(checked) }
@@ -159,6 +188,14 @@ class SettingsActivity : AppCompatActivity() {
         controlBinders += { s -> bpmSeek.progress = (s.fixedBpm - 60).coerceIn(0, bpmSeek.max) }
         content.addView(bpmSeek)
 
+        content.addView(sectionLabel(getString(R.string.settings_language_section)))
+        languageButton = makeButton("", primary = false).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { showLanguageDropdown() }
+        }
+        content.addView(languageButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(4) })
+
         content.addView(sectionLabel(getString(R.string.settings_other)))
         val labelsSwitch = makeSwitch(getString(R.string.settings_show_labels)) { checked ->
             if (!syncing) lifecycleScope.launch { repo.setShowLabels(checked) }
@@ -191,6 +228,20 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         content.addView(githubLink, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(4)
+        })
+        val websiteLink = valueLabel(
+            getString(R.string.settings_website, UpdateManager.WEBSITE_URL)).apply {
+            setTextColor(Color.rgb(120, 160, 255))
+            isClickable = true
+            setOnClickListener {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateManager.WEBSITE_URL)))
+                }
+            }
+        }
+        content.addView(websiteLink, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(4)
         })
@@ -387,6 +438,54 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         popup.show()
+    }
+
+    /** 语言下拉：跟随系统 / 简体中文 / English，选择后立即切换并重建界面。 */
+    private fun showLanguageDropdown() {
+        val labels = listOf(
+            getString(R.string.language_system),
+            getString(R.string.language_zh),
+            getString(R.string.language_en)
+        )
+        val tags = listOf(AppLocale.TAG_SYSTEM, AppLocale.TAG_ZH, AppLocale.TAG_EN)
+        val current = AppLocale.currentTag(this)
+
+        val popup = ListPopupWindow(this)
+        popup.anchorView = languageButton
+        popup.width = languageButton.width.coerceAtLeast(dp(320))
+        popup.isModal = true
+        popup.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(Color.rgb(40, 34, 80))
+            cornerRadius = dp(12).toFloat()
+        })
+        popup.setAdapter(object : ArrayAdapter<String>(
+            this, android.R.layout.simple_list_item_1, labels
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(Color.WHITE)
+                v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                v.setBackgroundColor(Color.TRANSPARENT)
+                v.setPadding(dp(16), dp(13), dp(16), dp(13))
+                v.text = "${labels[position]}${if (tags[position] == current) "  ✓" else ""}"
+                return v
+            }
+        })
+        popup.setOnItemClickListener { _, _, position, _ ->
+            popup.dismiss()
+            val tag = tags[position]
+            if (tag != AppLocale.currentTag(this)) {
+                AppLocale.setTag(this, tag)
+                recreate()
+            }
+        }
+        popup.show()
+    }
+
+    private fun currentLanguageName(): String = when (AppLocale.currentTag(this)) {
+        AppLocale.TAG_ZH -> getString(R.string.language_zh)
+        AppLocale.TAG_EN -> getString(R.string.language_en)
+        else -> getString(R.string.language_system)
     }
 
     private fun formatEntry(m: MotionCatalogEntry): String = buildString {

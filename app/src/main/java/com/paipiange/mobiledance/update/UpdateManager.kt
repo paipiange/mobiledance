@@ -29,6 +29,7 @@ class UpdateManager(private val context: Context) {
 
     companion object {
         const val REPO_URL = "https://github.com/paipiange/mobiledance"
+        const val WEBSITE_URL = "https://paipiange.com/mobiledance/index.html"
         private const val API_URL = "https://api.github.com/repos/paipiange/mobiledance/releases/latest"
         private const val TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000

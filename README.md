@@ -14,7 +14,8 @@
 - **124 个内置动作**：120 个姿势（16 个舞步家族 + 球类技巧）+ 4 个基础动作；设置页下拉任选一个，也可**自动连播**依次跳完
 - **跳舞中姿势预览**：左下角火柴人实时预览当前动作（含球轨迹），顶栏「下一个」随时换下一曲
 - **在线更新**：设置页显示当前版本与 GitHub 地址；「检查更新」对比 GitHub Releases 最新版，一键下载并拉起系统安装器；**下载慢/失败时自动切换镜像加速**；启动时静默检查，有新版本设置按钮亮红点
-- **中英双语**：界面与动作名随系统语言（Android 13+ 可在「应用语言」里单独设置）
+- **中英双语**：界面与动作名随系统语言（Android 13+ 可在「应用语言」里单独设置）；**设置页内也可直接选语言**（跟随系统 / 简体中文 / English，即时生效）
+- **官方网站**：https://paipiange.com/mobiledance/index.html （源码 `website/index.html`，含 APK 下载与镜像入口）
 
 ## 快速开始
 
@@ -73,7 +74,9 @@ adb shell cmd role add-role-holder android.app.role.HOME com.paipiange.mobiledan
 | 长按图标菜单 | 长按图标原地松开弹出菜单：移除（不卸载）/应用信息/卸载（系统应用隐藏卸载）；长按后拖动仍是排序 |
 | 图标自动刷新 | 应用安装/卸载/更新实时同步：新增进抽屉、卸载清桌面残留、更新换图标（lastUpdateTime 双层缓存失效）；抽屉「刷新」一键全量重载 |
 | 在线更新 | 设置页「关于与更新」：显示当前版本与 GitHub 地址；「检查更新」查 GitHub Releases 最新版（版本三段比较），下载 APK 并拉起系统安装器；直连慢/失败自动换镜像加速；启动静默检查新版本（设置按钮红点 + 提示） |
-| 中英双语 | 全部界面文案 + 动作名双语，随系统语言切换（Android 13+ 支持 per-app 语言） |
+| 中英双语 | 全部界面文案 + 动作名双语，随系统语言切换（Android 13+ 支持 per-app 语言）；设置页「语言」可单独选择（跟随系统 / 简体中文 / English），即时生效 |
+| 设置页返回 | 设置页标题行新增「返回」按钮，一键退出设置回到桌面 |
+| 官方网站入口 | 设置页「关于与更新」新增官方网站链接（paipiange.com/mobiledance/index.html） |
 | 安全退出 | 顶栏红色「退出」直接关闭应用（落到原桌面）；「设置 → 系统桌面设置」可换回原厂桌面 |
 
 ## 更新与签名
@@ -113,6 +116,7 @@ app/
 docs/                  SPEC 规格、架构说明、测试报告、素材来源
 tools/generate_motions.py   动作素材生成器（自研，MIT，含 124 个动作与内置校验）
 keystore/              共享调试签名（本地与 CI 一致）
+website/index.html     官方网站（自包含单文件：APK 下载 + 镜像 + 安装说明，中英切换）
 .github/workflows/     CI：单测 + 构建 + tag 自动发布 APK
 ```
 
@@ -130,7 +134,8 @@ keystore/              共享调试签名（本地与 CI 一致）
 
 **MobileDance** turns your phone's home screen into a stage: real app icons gather into a human figure, dance to the beat (basketball, poses, ball tricks), then return to their places. Icons stay real app shortcuts the whole time.
 
-- Native Kotlin (no WebView/Flutter), offline dancing, real HOME launcher (ROLE_HOME), Room-backed layout, drawer with pinyin search, long-press icon menu, 124 built-in original motions (MIT), auto-play, posture preview, bilingual UI (zh/en, per-app language on Android 13+).
+- Native Kotlin (no WebView/Flutter), offline dancing, real HOME launcher (ROLE_HOME), Room-backed layout, drawer with pinyin search, long-press icon menu, 124 built-in original motions (MIT), auto-play, posture preview, bilingual UI (zh/en, per-app language on Android 13+, or switch inside Settings), back button on the Settings page.
+- Official website: https://paipiange.com/mobiledance/index.html (source: `website/index.html`, with APK download + mirror links).
 - Online update via GitHub Releases with automatic mirror fallback (`gh-proxy.com` → `ghproxy.net` → `ghfast.top`) when the direct download is slow or fails; silent update check at startup with a red badge on the Settings button.
 - Build: `./gradlew :app:assembleDebug` (JDK 17). Install: download the APK from [Releases](https://github.com/paipiange/mobiledance/releases), allow "install unknown apps" (used only for installing this app's updates), open the app and set it as default home.
 - **Honest test status**: fully verified on a MuMu emulator (Android 15, portrait). **Not yet tested on a real device** — please report issues with device model and Android version.

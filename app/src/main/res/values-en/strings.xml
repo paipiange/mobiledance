@@ -46,6 +46,7 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
     <string name="settings_motion_section">Motion (change after stopping; takes effect next start)</string>
     <string name="settings_auto_play">Auto Play · dance through all motions</string>
     <string name="settings_motion_value">Motion: %1$s</string>
@@ -57,6 +58,11 @@
     <string name="settings_count_label">Participating icons  %1$d</string>
     <string name="settings_bpm_section">Fixed tempo (60–180 BPM, next start)</string>
     <string name="settings_bpm_label">Fixed tempo  %1$d BPM</string>
+    <string name="settings_language_section">Language</string>
+    <string name="settings_language_value">Language: %1$s</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_zh">简体中文</string>
+    <string name="language_en">English</string>
     <string name="settings_other">Other</string>
     <string name="settings_show_labels">Show icon labels</string>
     <string name="settings_perf_lock">Performance lock: don\'t launch apps while dancing (prevents accidental taps)</string>
@@ -64,6 +70,7 @@
     <string name="settings_about">About &amp; Updates</string>
     <string name="settings_version">Current version  v%1$s</string>
     <string name="settings_repo">Project  %1$s</string>
+    <string name="settings_website">Official website  %1$s</string>
     <string name="settings_check_update">Check for Updates</string>
     <string name="settings_checking">Checking…</string>
     <string name="settings_check_failed">Update check failed — check your network</string>
