@@ -52,6 +52,8 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 - **IDLE**：正常桌面。顶栏「开始跳舞」→ start()。
 - **GATHERING（650ms）**：采集当前页图标（按 cell 排序，数量 = 设置值，下限 6/5），建立会话：每个图标记录锚点（视图 left/top + 图标图片中心偏移），从当前位置 smoothstep 插值到人形姿态。
 - **DANCING**：`clipTime += dt × speed × tempoFactor`，采样姿态写入 PoseBuffer；球（=匹配 ballItemId 的图标，缺省取最后一个）自旋前进并随球轨迹移动。暂停 ⇄ 继续；变速循环 0.5×–2.0×（立即生效并持久化）。
+- **自动连播 + 下一个**：playlist = 目录顺序 id；当前剪辑播完自动 `advanceToNextClip`（跳过加载失败的，绕圈）；顶栏「下一个」走 `nextClip()` 手动切（单曲模式按目录顺序、连播模式提前换曲），换曲重采样目标（morph 0.6s），新动作 id 经 `onMotionPersist` 持久化。
+- **姿势预览**：每帧回调 `onPreviewFrame(clip, clipTime)`；`MotionPreviewView` 用 MotionSampler 采样到复用 SkeletonPose 画火柴人（17 关节连线 + 球轨迹），零逐帧分配。
 - **RETURNING（450ms）**：smoothstep 回锚点姿态 → 复位所有变换 → IDLE。
 - **强制复位**：页面切换、抽屉展开、生命周期 onPause、结构变化（图标增删/重排）、渲染异常 → forceRestore()（幂等，变换清零，交互锁解除）。
 - **包变更监听**：HomeActivity 动态注册 `ACTION_PACKAGE_REMOVED/ADDED/CHANGED`（RECEIVER_NOT_EXPORTED）。卸载应用时舞蹈安全停止（forceRestore）、移除该应用全部布局项并刷新应用列表（D07）；安装/变更时刷新目录。
@@ -71,7 +73,7 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 - **应用数据**：`AndroidAppRepository`（LauncherApps.getActivityList）+ 应用启动（startActivity 到目标 Activity，失败回退 launchIntent）、图标缓存（IconCache，按 drawable 内存缓存）。
 - **布局持久化**：Room（`LauncherDatabase`）：页面、单元格（packageName/activityName/label/坐标）、Dock、抽屉隐藏项；`LayoutRepository` 统一读写。
 - **拖拽**：DragHost 抽象（页面/Dock/抽屉各自实现），DragController 统一处理拖动影子、目标判定、落位回写与持久化。
-- **设置**：DataStore Preferences（`SettingsRepository`）——动作 id、速度、舞台大小、图标数、BPM、显示标签、性能锁、低功耗。
+- **设置**：DataStore Preferences（`SettingsRepository`）——动作 id、自动连播、速度、舞台大小、图标数、BPM、显示标签、性能锁、低功耗。动作选择为下拉列表（ListPopupWindow，自动连播 + 103 动作，带时长/含球标注）。
 
 ## 关键设计取舍
 

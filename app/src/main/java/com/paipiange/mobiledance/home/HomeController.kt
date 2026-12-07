@@ -81,6 +81,9 @@ class HomeController(
     lateinit var removeZone: TextView
         private set
     private lateinit var indicator: TextView
+    private var previewCard: FrameLayout? = null
+    private var previewView: MotionPreviewView? = null
+    private var previewName: TextView? = null
     private var contentRoot: ViewGroup? = null
     private var loadingView: TextView? = null
 
@@ -124,6 +127,7 @@ class HomeController(
         topBar = TopBarView(activity).apply {
             setNormalMode()
             onStartDance = { startDanceRequest() }
+            onNextDance = { danceController?.nextClip() }
             onPauseResume = { danceController?.togglePause() }
             onStopDance = { danceController?.stop() }
             onSpeedTap = { danceController?.cycleSpeed() }
@@ -159,8 +163,14 @@ class HomeController(
             stageProvider = { pager.width to pager.height },
             launchApp = { key, bounds -> launchApp(key, bounds) },
             onUiState = { ui: DanceUiState ->
-                if (ui.active) topBar.setDanceMode(ui.motionName, ui.speed, ui.paused)
-                else topBar.setNormalMode()
+                if (ui.active) {
+                    topBar.setDanceMode(ui.motionName, ui.speed, ui.paused)
+                    previewName?.text = ui.motionName
+                    previewCard?.visibility = VISIBLE
+                } else {
+                    topBar.setNormalMode()
+                    previewCard?.visibility = GONE
+                }
             },
             onActiveChanged = { active ->
                 pager.danceLocked = active
@@ -169,7 +179,14 @@ class HomeController(
             onSpeedPersist = { v ->
                 activity.lifecycleScope.launch { settingsRepo.setSpeed(v) }
             },
-            onToast = { msg -> onShowToast(msg) }
+            onToast = { msg -> onShowToast(msg) },
+            onPreviewFrame = { clip, t ->
+                previewView?.setClip(clip)
+                previewView?.setTime(t)
+            },
+            onMotionPersist = { id ->
+                activity.lifecycleScope.launch { settingsRepo.setMotionId(id) }
+            }
         )
 
         indicator = TextView(activity).apply {
@@ -225,6 +242,44 @@ class HomeController(
         root.addView(drawer, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(removeZone)
+
+        // 姿势小预览卡：跳舞时显示当前动作火柴人（左下角，不参与编舞）
+        val card = FrameLayout(activity).apply {
+            visibility = GONE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(150, 16, 12, 32))
+                cornerRadius = dp(14).toFloat()
+            }
+            elevation = dp(4).toFloat()
+            isClickable = false
+        }
+        val pv = MotionPreviewView(activity)
+        val pn = TextView(activity).apply {
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setShadowLayer(2f, 0f, 1f, Color.argb(140, 0, 0, 0))
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        val col = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            addView(pv, LinearLayout.LayoutParams(dp(104), dp(104)))
+            addView(pn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(20)))
+        }
+        card.addView(col)
+        root.addView(card, FrameLayout.LayoutParams(
+            dp(120), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START
+        ).apply {
+            topMargin = dp(TOP_BAR_DP)
+            leftMargin = dp(8)
+        })
+        previewCard = card
+        previewView = pv
+        previewName = pn
         contentRoot = root
         return root
     }
@@ -239,6 +294,13 @@ class HomeController(
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(40), Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply { topMargin = dp(6) + topInset }
         removeZone.requestLayout()
+        previewCard?.layoutParams = FrameLayout.LayoutParams(
+            dp(120), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START
+        ).apply {
+            topMargin = dp(TOP_BAR_DP) + topInset
+            leftMargin = dp(8)
+        }
+        previewCard?.requestLayout()
     }
 
     fun start(scope: CoroutineScope) {

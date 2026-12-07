@@ -37,7 +37,9 @@ class DanceController(
     private val onUiState: (DanceUiState) -> Unit,
     private val onActiveChanged: (Boolean) -> Unit,
     private val onSpeedPersist: (Float) -> Unit,
-    private val onToast: (String) -> Unit
+    private val onToast: (String) -> Unit,
+    private val onPreviewFrame: ((MotionClip, Float) -> Unit)? = null,
+    private val onMotionPersist: (String) -> Unit = {}
 ) {
 
     companion object {
@@ -181,6 +183,7 @@ class DanceController(
         state = DanceState.GATHERING
         onActiveChanged(true)
         onUiState(DanceUiState(active = true, motionName = clip.name, speed = speed, paused = false))
+        onPreviewFrame?.invoke(clip, 0f)
         scheduler.start()
     }
 
@@ -311,6 +314,7 @@ class DanceController(
                     s.current.copyFrom(s.target)
                 }
                 applyPose(s, s.current)
+                onPreviewFrame?.invoke(s.clip, clipTime)
                 if (autoPlay && clipTime >= s.clip.durationSec) {
                     advanceToNextClip(s, clipTime - s.clip.durationSec)
                 }
@@ -347,6 +351,27 @@ class DanceController(
             if (playlistIndex == start) return
             val next = motionRepo.load(playlist[playlistIndex]) ?: return@repeat
             switchClip(s, next, leftover)
+            return
+        }
+    }
+
+    /** 顶栏「下一个」：手动跳到目录顺序的下一曲（单曲与连播模式均可；仅跳舞中生效）。 */
+    fun nextClip() {
+        val s = session ?: return
+        if (state != DanceState.DANCING) return
+        if (playlist.isEmpty()) {
+            val catalog = motionRepo.catalog()
+            if (catalog.isEmpty()) return
+            playlist = catalog.map { it.id }
+            playlistIndex = playlist.indexOf(s.clip.id).let { if (it >= 0) it else 0 }
+        }
+        val start = playlistIndex
+        repeat(playlist.size) {
+            playlistIndex = (playlistIndex + 1) % playlist.size
+            if (playlistIndex == start) return
+            val next = motionRepo.load(playlist[playlistIndex]) ?: return@repeat
+            switchClip(s, next, 0f)
+            onMotionPersist(next.id)
             return
         }
     }
@@ -391,6 +416,7 @@ class DanceController(
         clipTime = leftover.coerceAtLeast(0f)
         s.engine.sampleInto(clipTime, s.target)
         onUiState(DanceUiState(active = true, motionName = next.name, speed = speed, paused = false))
+        onPreviewFrame?.invoke(next, clipTime)
     }
 
     private fun syncSpeedFromSettings(s: Session) {

@@ -48,6 +48,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
     private val startButton = makeButton("开始蹦迪")
     private val settingsButton = makeButton("设置")
     private val drawerButton = makeButton("应用")
+    private val nextButton = makeButton("下一个")
     private val pauseButton = makeButton("暂停")
     private val stopButton = makeButton("停止")
     private val speedButton = makeButton("1.0×")
@@ -59,6 +60,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
     }
 
     var onStartDance: (() -> Unit)? = null
+    var onNextDance: (() -> Unit)? = null
     var onPauseResume: (() -> Unit)? = null
     var onStopDance: (() -> Unit)? = null
     var onSpeedTap: (() -> Unit)? = null
@@ -75,6 +77,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
         startButton.setOnClickListener { onStartDance?.invoke() }
         settingsButton.setOnClickListener { onOpenSettings?.invoke() }
         drawerButton.setOnClickListener { onOpenDrawer?.invoke() }
+        nextButton.setOnClickListener { onNextDance?.invoke() }
         pauseButton.setOnClickListener { onPauseResume?.invoke() }
         stopButton.setOnClickListener { onStopDance?.invoke() }
         speedButton.setOnClickListener { onSpeedTap?.invoke() }
@@ -117,6 +120,8 @@ class TopBarView(context: Context) : FrameLayout(context) {
         pauseButton.text = if (paused) "继续" else "暂停"
         content.removeAllViews()
         content.addView(motionLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        content.addView(nextButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         content.addView(speedButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         content.addView(pauseButton, LinearLayout.LayoutParams(

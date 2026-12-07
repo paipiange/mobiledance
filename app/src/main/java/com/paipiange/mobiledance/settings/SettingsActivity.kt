@@ -6,10 +6,13 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.LinearLayout
+import android.widget.ListPopupWindow
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
@@ -25,29 +28,28 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * 设置页（M4）：动作（103 个内置姿势 + 自动连播）、速度、舞台比例、参与图标数、
+ * 设置页（M4）：动作（103 个内置姿势下拉选择 + 自动连播）、速度、舞台比例、参与图标数、
  * 固定节拍、显示标签、表演锁、减少动效；以及系统桌面设置与许可证入口。
  * 全部写入 DataStore；速度与减少动效即时生效，其余下次开始跳舞时生效。
  */
 class SettingsActivity : AppCompatActivity() {
-
-    private companion object {
-        const val AUTO_KEY = "__auto_play__"
-    }
 
     private lateinit var repo: SettingsRepository
     private lateinit var speedLabel: TextView
     private lateinit var stageLabel: TextView
     private lateinit var countLabel: TextView
     private lateinit var bpmLabel: TextView
-    private val selectionButtons = LinkedHashMap<String, Button>()
+    private lateinit var motionButton: Button
+    private lateinit var autoSwitch: Switch
     private val controlBinders = ArrayList<(LauncherSettings) -> Unit>()
     private var currentSettings = LauncherSettings()
     private var syncing = false
+    private var catalog: List<MotionCatalogEntry> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repo = SettingsRepository(applicationContext)
+        catalog = loadCatalog()
         setContentView(buildUi())
         lifecycleScope.launch {
             repo.settings.collect { s -> render(s) }
@@ -56,18 +58,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun render(s: LauncherSettings) {
         currentSettings = s
-        for ((id, b) in selectionButtons) {
-            val selected = if (id == AUTO_KEY) s.autoPlay else (!s.autoPlay && id == s.motionId)
-            b.setTextColor(if (selected) Color.WHITE else Color.rgb(180, 160, 255))
-            (b.background as? GradientDrawable)?.let { g ->
-                if (selected) {
-                    g.setColor(Color.rgb(108, 77, 246))
-                    g.setStroke(0, Color.TRANSPARENT)
-                } else {
-                    g.setColor(Color.TRANSPARENT)
-                    g.setStroke(dp(1.5f), Color.rgb(108, 77, 246))
-                }
-            }
+        motionButton.text = if (s.autoPlay) {
+            "自动连播 · 依次跳完全部姿势"
+        } else {
+            catalog.firstOrNull { it.id == s.motionId }?.let { "动作：${formatEntry(it)}" }
+                ?: "动作：${s.motionId}"
         }
         speedLabel.text = String.format(Locale.getDefault(), "速度  %.1f×", s.speed)
         stageLabel.text = String.format(Locale.getDefault(), "舞台比例  %d%%", (s.stageScale * 100).toInt())
@@ -98,30 +93,18 @@ class SettingsActivity : AppCompatActivity() {
         }
         content.addView(title)
         content.addView(sectionLabel("动作（停止后更换，下次开始生效）"))
-        val autoBtn = makeChoiceButton("自动连播 · 依次跳完全部姿势")
-        autoBtn.setOnClickListener {
-            lifecycleScope.launch { repo.setAutoPlay(true) }
+        autoSwitch = makeSwitch("自动连播 · 依次跳完全部姿势") { checked ->
+            if (!syncing) lifecycleScope.launch { repo.setAutoPlay(checked) }
         }
-        selectionButtons[AUTO_KEY] = autoBtn
-        content.addView(autoBtn, LinearLayout.LayoutParams(
+        controlBinders += { s -> autoSwitch.isChecked = s.autoPlay }
+        content.addView(autoSwitch)
+
+        motionButton = makeButton("", primary = true).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { showMotionDropdown() }
+        }
+        content.addView(motionButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
-        for (m in loadCatalog()) {
-            val label = buildString {
-                append(m.name)
-                if (m.durationSec > 0f) append(" · ${m.durationSec.toInt()}秒")
-                if (m.hasBall) append(" · 含球")
-            }
-            val b = makeChoiceButton(label)
-            b.setOnClickListener {
-                lifecycleScope.launch {
-                    repo.setMotionId(m.id)
-                    repo.setAutoPlay(false)
-                }
-            }
-            selectionButtons[m.id] = b
-            content.addView(b, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
-        }
 
         content.addView(sectionLabel("速度（0.5×–2.0×，即时生效）"))
         speedLabel = valueLabel("")
@@ -248,21 +231,53 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-    private fun makeChoiceButton(text: String): Button =
-        Button(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(Color.rgb(180, 160, 255))
-            background = GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(1.5f), Color.rgb(108, 77, 246))
-                cornerRadius = dp(12f).toFloat()
+    /** 动作下拉列表：自动连播 + 103 个动作，选择单个动作时自动关闭连播。 */
+    private fun showMotionDropdown() {
+        val labels = ArrayList<String>(catalog.size + 1)
+        labels.add("自动连播 · 依次跳完全部姿势")
+        for (m in catalog) labels.add(formatEntry(m))
+
+        val popup = ListPopupWindow(this)
+        popup.anchorView = motionButton
+        popup.width = motionButton.width.coerceAtLeast(dp(320))
+        popup.height = dp(420)
+        popup.isModal = true
+        popup.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(Color.rgb(40, 34, 80))
+            cornerRadius = dp(12).toFloat()
+        })
+        popup.setAdapter(object : ArrayAdapter<String>(
+            this, android.R.layout.simple_list_item_1, labels
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(Color.WHITE)
+                v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                v.setBackgroundColor(Color.TRANSPARENT)
+                v.setPadding(dp(16), dp(13), dp(16), dp(13))
+                return v
             }
-            isAllCaps = false
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setPadding(dp(16f), 0, dp(16f), 0)
+        })
+        popup.setOnItemClickListener { _, _, position, _ ->
+            popup.dismiss()
+            if (position == 0) {
+                lifecycleScope.launch { repo.setAutoPlay(true) }
+            } else {
+                val m = catalog[position - 1]
+                lifecycleScope.launch {
+                    repo.setMotionId(m.id)
+                    repo.setAutoPlay(false)
+                }
+            }
         }
+        popup.show()
+    }
+
+    private fun formatEntry(m: MotionCatalogEntry): String = buildString {
+        append(m.name)
+        if (m.durationSec > 0f) append(" · ${m.durationSec.toInt()}秒")
+        if (m.hasBall) append(" · 含球")
+    }
 
     private fun makeButton(text: String, primary: Boolean): Button =
         Button(this).apply {
