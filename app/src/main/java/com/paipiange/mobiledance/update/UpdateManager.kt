@@ -33,16 +33,16 @@ class UpdateManager(private val context: Context) {
         private const val TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000
 
-        /** GitHub 下载镜像前缀：直连失败或前 6 秒速率过低时依次回退（前缀 + 原 URL）。 */
+        /** GitHub 下载镜像前缀：直连失败或滚动窗口速率过低时依次回退（前缀 + 原 URL）。 */
         val MIRROR_PREFIXES = listOf(
             "https://gh-proxy.com/",
             "https://ghproxy.net/",
             "https://ghfast.top/",
         )
 
-        /** 慢源判定：6 秒内下载不足 96KB（约 16KB/s）且文件 >2MB 即换下一个源。 */
-        private const val SLOW_CHECK_MS = 6_000L
-        private const val SLOW_MIN_BYTES = 96L * 1024
+        /** 慢源判定：滚动 4 秒窗口内平均速率低于 16KB/s 且文件 >2MB 即换下一个源。 */
+        private const val SLOW_WINDOW_MS = 4_000L
+        private const val SLOW_MIN_RATE_BPS = 16L * 1024
         private const val SLOW_MIN_TOTAL = 2L * 1024 * 1024
     }
 
@@ -158,22 +158,29 @@ class UpdateManager(private val context: Context) {
             conn.setRequestProperty("User-Agent", "mobiledance-updater")
             conn.instanceFollowRedirects = true
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: expectedSize
-            val start = System.currentTimeMillis()
             var tooSlow = false
             conn.inputStream.use { input ->
                 FileOutputStream(out).use { output ->
                     val buf = ByteArray(64 * 1024)
                     var done = 0L
+                    var windowStart = System.currentTimeMillis()
+                    var windowBytes = 0L
                     while (!downloadCancelled) {
                         val n = input.read(buf)
                         if (n < 0) break
                         output.write(buf, 0, n)
                         done += n
-                        if (total >= SLOW_MIN_TOTAL && done < SLOW_MIN_BYTES &&
-                            System.currentTimeMillis() - start > SLOW_CHECK_MS
+                        windowBytes += n
+                        val now = System.currentTimeMillis()
+                        if (total >= SLOW_MIN_TOTAL && done < total &&
+                            now - windowStart >= SLOW_WINDOW_MS
                         ) {
-                            tooSlow = true
-                            break
+                            if (windowBytes * 1000.0 / (now - windowStart) < SLOW_MIN_RATE_BPS) {
+                                tooSlow = true
+                                break
+                            }
+                            windowStart = now
+                            windowBytes = 0
                         }
                         onProgress?.invoke(done, total)
                     }

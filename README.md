@@ -78,7 +78,7 @@ adb shell cmd role add-role-holder android.app.role.HOME com.paipiange.mobiledan
 
 ## 更新与签名
 
-- 应用内更新：设置 → 关于与更新 → 检查更新。下载直连 GitHub，失败或过慢（前 6 秒速率过低）时自动依次尝试 `gh-proxy.com`、`ghproxy.net`、`ghfast.top` 镜像加速；取消下载随时可用（半截文件自动删除）。
+- 应用内更新：设置 → 关于与更新 → 检查更新。下载直连 GitHub，失败或过慢（滚动 4 秒窗口速率低于 16KB/s）时自动依次尝试 `gh-proxy.com`、`ghproxy.net`、`ghfast.top` 镜像加速；取消下载随时可用（半截文件自动删除）。
 - GitHub Actions 在打 `v*` tag 时自动构建 APK 并附到同名 Release。
 - **签名说明**：为保证任意渠道下载的 APK 都能互相覆盖升级，本仓库在 `keystore/` 内共享一份调试签名（密码为公开的 Android 调试密钥约定值），本地与 CI 构建签名完全一致。这意味着任何拿到仓库的人都能伪造本应用的"更新包"——请只从本仓库的 Releases 页下载安装。这是个人项目在「更新连续性」与「签名私密性」之间的公开取舍。
 
