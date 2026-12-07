@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.paipiange.mobiledance.R
 import com.paipiange.mobiledance.launcher.HomeRoleController
 
 /**
@@ -46,13 +47,13 @@ class SetupActivity : AppCompatActivity() {
 
     private fun refreshRoleState() {
         if (role.isRoleHeld()) {
-            statusView.text = "✓ 已是默认桌面，正在进入…"
+            statusView.text = getString(R.string.setup_role_granted)
             if (!openHomePending) {
                 openHomePending = true
                 role.openRealHome(this)
             }
         } else {
-            statusView.text = "尚未设置为默认桌面（按 Home 键仍会进入原桌面）"
+            statusView.text = getString(R.string.setup_role_missing)
         }
     }
 
@@ -79,23 +80,18 @@ class SetupActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "手机桌面蹦迪"
+            text = getString(R.string.setup_title)
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
             typeface = Typeface.DEFAULT_BOLD
         }
         val subtitle = TextView(this).apply {
-            text = "MobileDance · 真实图标组成的跳舞桌面"
+            text = getString(R.string.setup_subtitle)
             setTextColor(Color.rgb(180, 160, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         }
         val explain = TextView(this).apply {
-            text = """
-                · 设置为默认桌面后，按系统 Home 键进入会跳舞的桌面，图标组成本人形打篮球、跳舞。
-                · 舞动的图标本身就是真实应用入口，点击即可启动应用。
-                · 原厂桌面的图标布局不会自动迁移，首次使用会建立新的桌面布局（最多 2 页）。
-                · 全部功能离线运行，不需要任何权限；随时可在系统“默认桌面”设置中换回原桌面，本应用不修改原桌面数据。
-            """.trimIndent()
+            text = getString(R.string.setup_explain)
             setTextColor(Color.argb(230, 255, 255, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setLineSpacing(dp(4).toFloat(), 1f)
@@ -105,9 +101,9 @@ class SetupActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, dp(10), 0, 0)
         }
-        val requestButton = makeButton("设置为默认桌面", primary = true)
+        val requestButton = makeButton(getString(R.string.setup_request_button), primary = true)
         requestButton.setOnClickListener { requestHomeRole() }
-        val settingsButton = makeButton("打开系统桌面设置", primary = false)
+        val settingsButton = makeButton(getString(R.string.setup_settings_button), primary = false)
         settingsButton.setOnClickListener { role.openHomeSettings() }
 
         content.addView(title)

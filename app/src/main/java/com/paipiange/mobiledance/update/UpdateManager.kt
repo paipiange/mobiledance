@@ -3,6 +3,7 @@ package com.paipiange.mobiledance.update
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import com.paipiange.mobiledance.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -70,7 +71,7 @@ class UpdateManager(private val context: Context) {
             Release(
                 tag = json.getString("tag_name"),
                 title = json.getString("name").ifBlank { json.getString("tag_name") },
-                notes = json.optString("body").ifBlank { "（无更新说明）" },
+                notes = json.optString("body").ifBlank { context.getString(R.string.update_no_notes) },
                 assetName = asset.getString("name"),
                 assetUrl = asset.getString("browser_download_url"),
                 sizeBytes = asset.optLong("size")

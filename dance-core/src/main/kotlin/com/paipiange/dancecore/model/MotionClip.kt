@@ -26,6 +26,7 @@ data class MotionFrame(
 data class MotionClip(
     val id: String,
     val name: String,
+    val nameEn: String = "",
     val durationSec: Float,
     val referenceBpm: Int,
     val loop: Boolean,

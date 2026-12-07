@@ -4,9 +4,10 @@
 MobileDance 原创动作素材生成器（路线 A：独立自制，与 desktopdance 素材无关）。
 
 生成 17 关节点、top_left_normalized 坐标系的循环动作 JSON：
-  4 个基础动作（idle/wave/squat/basketball）
+  4 个基础动作（basketball/idle/wave/squat，篮球为首个动作）
   99 个新增姿势（pose_001..pose_099，13 个舞步家族 × 7 变体 + 8 个球类动作）
   以及 motions/index.json 目录（供设置页选择与自动连播）。
+每个动作含中英双语名（name / name_en）。
 
 全部动作以 120 BPM 为参考节拍，15fps 关键帧；所有驱动波形均为整周期正弦，
 保证循环首尾姿态一致（无缝缝合）。生成后内置校验，规则与 Kotlin 侧
@@ -43,6 +44,36 @@ ROW_NAMES = ["划船舞", "双桨划动", "龙舟节拍", "划桨律动", "舟�
 JUMPJACK_NAMES = ["开合跳", "大字跳", "星形跳", "欢跳开合", "开合节拍", "起跳开合", "展体跳跃"]
 BALL_NAMES = ["低空运球", "高运球", "左右运球", "变速运球", "抛球接球", "高抛接球", "绕腰转球", "反绕腰球"]
 
+# ---------------- 英文名（app 语言为非中文时显示） ----------------
+SWAY_EN = ["Seaweed Sway", "Pendulum Swing", "Willow Breeze", "Reed in the Wind",
+           "Slow Disco", "Space Sway", "Body Wave"]
+WAVE_EN = ["Waving Hello", "Double Wave", "Alternating Waves", "Energetic Wave",
+           "Wave Arms", "Farewell Wave", "Cheer Arms"]
+BOUNCE_EN = ["Bounce in Place", "Groove Beat", "Hop and Skip", "Spring Step",
+             "Light Bounce", "Beat Hop", "Happy Bounce"]
+SQUAT_EN = ["Squat Rise & Fall", "Squat Jump Groove", "Squat Pump", "Horse Stance Sway",
+            "Squat Step", "Squat Beat", "Half-Squat Bounce"]
+PUNCH_EN = ["Left-Right Punch", "Straight Punch", "Combo Punches", "Boxer",
+            "Rapid Punches", "Hook & Swing", "Street Punch"]
+ARMSUP_EN = ["Hands Up High", "Hands-Up Cheer", "Victory Wave", "Arms-Up Dance",
+             "Both Arms Up", "Raise the Roof", "Dancing Arms"]
+TWIST_EN = ["Waist & Hip Twist", "Body Twist Groove", "Waist Rotation", "Twist Dance",
+            "Sway & Twist", "Hip Twist", "Spin Step"]
+HIPCIRCLE_EN = ["Hip Circles", "Hula Hoop", "Hip Hula", "Smooth Hips",
+                "Rotating Hips", "Pinwheel Hips", "Circle Sway"]
+STEP_EN = ["Side Tap Step", "Left-Right Tap", "March Dance", "Side Tap Dance",
+           "Light Tap", "Step-Together Sway", "Cross Tap"]
+HEADBOB_EN = ["Nodding Groove", "Head Shake", "Head Beat", "Nod & Bow",
+              "Head Sway", "Shake Dance", "Neck Relax"]
+FLAP_EN = ["Flying Wings", "Little Bird Wings", "Flapping Wings", "Flight Step",
+           "Soaring High", "Wing Flap", "Fledgling"]
+ROW_EN = ["Rowing Dance", "Twin Oars", "Dragon Boat Beat", "Paddle Groove",
+          "Boat on Water", "Sculling Step", "Lake Rowing"]
+JUMPJACK_EN = ["Jumping Jack", "Star Jump", "Star Shape Jump", "Happy Jacks",
+               "Jack Beat", "Takeoff Jacks", "Full Stretch Jump"]
+BALL_EN = ["Low Dribble", "High Dribble", "Side Dribble", "Variable Dribble",
+           "Toss & Catch", "High Toss & Catch", "Waist Spin", "Reverse Waist Spin"]
+
 
 def base_pose():
     """标准站姿（归一化坐标，左上原点，y 向下）。"""
@@ -74,7 +105,7 @@ def osc(t, dur, cycles, phase=0.0):
     return math.sin(2.0 * math.pi * cycles * t / dur + phase)
 
 
-def clip(id_, name, duration, reference_bpm, has_ball, pose_fn, ball_fn=None):
+def clip(id_, name, duration, reference_bpm, has_ball, pose_fn, ball_fn=None, name_en=None):
     frames = []
     n = int(round(duration * FPS))
     for i in range(n + 1):  # 含末帧，保证循环缝合
@@ -87,7 +118,8 @@ def clip(id_, name, duration, reference_bpm, has_ball, pose_fn, ball_fn=None):
             f["ball"] = [round(b[0], 5), round(b[1], 5), round(b[2], 5), round(b[3], 5)]
         frames.append(f)
     return {
-        "schemaVersion": 1, "id": id_, "name": name, "durationSec": duration,
+        "schemaVersion": 1, "id": id_, "name": name,
+        "name_en": name_en or "", "durationSec": duration,
         "coordinateSystem": "top_left_normalized", "referenceBpm": reference_bpm,
         "loop": True, "hasBall": has_ball, "frames": frames,
     }
@@ -720,30 +752,32 @@ def fam_circle(seed, reverse):
 # ================= 组装 99 个姿势（家族轮转穿插球类，避免连播单调） =================
 
 NON_BALL_FAMS = [
-    (SWAY_NAMES, fam_sway), (WAVE_NAMES, fam_wave), (BOUNCE_NAMES, fam_bounce),
-    (SQUAT_NAMES, fam_squat), (PUNCH_NAMES, fam_punch), (ARMSUP_NAMES, fam_armsup),
-    (TWIST_NAMES, fam_twist), (HIPCIRCLE_NAMES, fam_hipcircle), (STEP_NAMES, fam_step),
-    (HEADBOB_NAMES, fam_headbob), (FLAP_NAMES, fam_flap), (ROW_NAMES, fam_row),
-    (JUMPJACK_NAMES, fam_jumpjack),
+    (SWAY_NAMES, SWAY_EN, fam_sway), (WAVE_NAMES, WAVE_EN, fam_wave),
+    (BOUNCE_NAMES, BOUNCE_EN, fam_bounce), (SQUAT_NAMES, SQUAT_EN, fam_squat),
+    (PUNCH_NAMES, PUNCH_EN, fam_punch), (ARMSUP_NAMES, ARMSUP_EN, fam_armsup),
+    (TWIST_NAMES, TWIST_EN, fam_twist), (HIPCIRCLE_NAMES, HIPCIRCLE_EN, fam_hipcircle),
+    (STEP_NAMES, STEP_EN, fam_step), (HEADBOB_NAMES, HEADBOB_EN, fam_headbob),
+    (FLAP_NAMES, FLAP_EN, fam_flap), (ROW_NAMES, ROW_EN, fam_row),
+    (JUMPJACK_NAMES, JUMPJACK_EN, fam_jumpjack),
 ]
 
 BALL_SPECS = [
-    ("低空运球", lambda seed: fam_dribble(seed, "low")),
-    ("高运球", lambda seed: fam_dribble(seed, "high")),
-    ("左右运球", lambda seed: fam_dribble(seed, "side")),
-    ("变速运球", lambda seed: fam_dribble(seed, "fast")),
-    ("抛球接球", lambda seed: fam_toss(seed, False)),
-    ("高抛接球", lambda seed: fam_toss(seed, True)),
-    ("绕腰转球", lambda seed: fam_circle(seed, False)),
-    ("反绕腰球", lambda seed: fam_circle(seed, True)),
+    ("低空运球", "Low Dribble", lambda seed: fam_dribble(seed, "low")),
+    ("高运球", "High Dribble", lambda seed: fam_dribble(seed, "high")),
+    ("左右运球", "Side Dribble", lambda seed: fam_dribble(seed, "side")),
+    ("变速运球", "Variable Dribble", lambda seed: fam_dribble(seed, "fast")),
+    ("抛球接球", "Toss & Catch", lambda seed: fam_toss(seed, False)),
+    ("高抛接球", "High Toss & Catch", lambda seed: fam_toss(seed, True)),
+    ("绕腰转球", "Waist Spin", lambda seed: fam_circle(seed, False)),
+    ("反绕腰球", "Reverse Waist Spin", lambda seed: fam_circle(seed, True)),
 ]
 
 
 def build_pose_specs():
     order = []
     for i in range(7):
-        for names, fam in NON_BALL_FAMS:
-            order.append((names[i], partial(fam)))
+        for names, names_en, fam in NON_BALL_FAMS:
+            order.append((names[i], names_en[i], partial(fam)))
     ball_at = {11, 22, 33, 44, 55, 66, 77, 88}
     specs = []
     ball_iter = iter(BALL_SPECS)
@@ -789,18 +823,23 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
 
     originals = [
-        clip("idle", "静立呼吸（原创）", 4.0, 120, False, idle_pose),
-        clip("wave", "摆臂挥手（原创）", 4.0, 120, False, wave_pose),
-        clip("squat", "深蹲律动（原创）", 4.0, 120, False, squat_pose),
-        clip("basketball", "篮球运球（原创）", 8.0, 120, True, basketball_pose, basketball_ball),
+        # 篮球排第一：开始蹦迪的默认/第一个动作
+        clip("basketball", "打篮球 鸡你太美", 8.0, 120, True, basketball_pose,
+             basketball_ball, name_en="Basketball · Ji Ni Tai Mei"),
+        clip("idle", "静立呼吸（原创）", 4.0, 120, False, idle_pose,
+             name_en="Idle Breathing (Original)"),
+        clip("wave", "摆臂挥手（原创）", 4.0, 120, False, wave_pose,
+             name_en="Arm Wave (Original)"),
+        clip("squat", "深蹲律动（原创）", 4.0, 120, False, squat_pose,
+             name_en="Squat Groove (Original)"),
     ]
 
     poses = []
-    for n, (name, fam_fn) in enumerate(build_pose_specs(), start=1):
+    for n, (name, name_en, fam_fn) in enumerate(build_pose_specs(), start=1):
         seed = 1000 + n
         pose_fn, ball_fn, dur = fam_fn(seed)
         poses.append(clip("pose_%03d" % n, name, dur, 120, ball_fn is not None,
-                          pose_fn, ball_fn))
+                          pose_fn, ball_fn, name_en=name_en))
 
     all_motions = originals + poses
     for m in all_motions:
@@ -813,8 +852,8 @@ def main():
     index = {
         "schemaVersion": 1,
         "entries": [
-            {"id": m["id"], "name": m["name"], "hasBall": m["hasBall"],
-             "durationSec": m["durationSec"]}
+            {"id": m["id"], "name": m["name"], "name_en": m["name_en"],
+             "hasBall": m["hasBall"], "durationSec": m["durationSec"]}
             for m in all_motions
         ],
     }

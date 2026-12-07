@@ -24,6 +24,7 @@ import com.paipiange.mobiledance.launcher.AppKey
 import com.paipiange.mobiledance.launcher.AppLaunchController
 import com.paipiange.mobiledance.launcher.IconCache
 import com.paipiange.mobiledance.launcher.LaunchableApp
+import com.paipiange.mobiledance.R
 import com.paipiange.mobiledance.storage.CONTAINER_DOCK
 import com.paipiange.mobiledance.storage.CONTAINER_WORKSPACE
 import com.paipiange.mobiledance.storage.LayoutMetaEntity
@@ -195,6 +196,9 @@ class HomeController(
                 activity.lifecycleScope.launch { settingsRepo.setSpeed(v) }
             },
             onToast = { msg -> onShowToast(msg) },
+            toastStageNotReady = activity.getString(R.string.dance_stage_not_ready),
+            toastMotionUnavailable = activity.getString(R.string.dance_motion_unavailable),
+            toastNotEnoughIcons = { n -> activity.getString(R.string.dance_not_enough_icons, n) },
             onPreviewFrame = { clip, t ->
                 previewView?.setClip(clip)
                 previewView?.setTime(t)
@@ -212,7 +216,7 @@ class HomeController(
         }
 
         removeZone = TextView(activity).apply {
-            text = "松开移除（不卸载应用）"
+            text = activity.getString(R.string.home_remove_zone)
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -505,7 +509,7 @@ class HomeController(
     private fun showLoading() {
         if (loadingView == null) {
             loadingView = TextView(activity).apply {
-                text = "正在构建桌面…"
+                text = activity.getString(R.string.home_building)
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -536,7 +540,7 @@ class HomeController(
         val ok = launchController.launch(k, bounds)
         if (!ok) {
             appRepo.refresh()
-            onShowToast("应用不可用或已卸载")
+            onShowToast(activity.getString(R.string.home_app_unavailable))
         }
     }
 
@@ -588,7 +592,8 @@ class HomeController(
         val page = pager.currentPageView() ?: return
         activity.lifecycleScope.launch {
             val id = layoutRepo.addToWorkspace(page.pageId, app, COLS, currentRows)
-            onShowToast(if (id != null) "已添加到桌面" else "当前页已满")
+            onShowToast(activity.getString(
+                if (id != null) R.string.home_added else R.string.home_page_full))
         }
     }
 

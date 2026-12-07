@@ -5,6 +5,7 @@ import com.paipiange.dancecore.model.Joint
 import com.paipiange.dancecore.model.JointPoint
 import com.paipiange.dancecore.model.MotionClip
 import com.paipiange.dancecore.model.MotionFrame
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -35,6 +36,7 @@ object MotionParser {
         val schemaVersion: Int,
         val id: String,
         val name: String,
+        @SerialName("name_en") val nameEn: String = "",
         val durationSec: Float,
         val coordinateSystem: String = "top_left_normalized",
         val referenceBpm: Int = 120,
@@ -119,6 +121,7 @@ object MotionParser {
         return MotionClip(
             id = dto.id,
             name = dto.name,
+            nameEn = dto.nameEn,
             durationSec = dto.durationSec,
             referenceBpm = dto.referenceBpm,
             loop = dto.loop,

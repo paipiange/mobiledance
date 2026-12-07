@@ -1,0 +1,89 @@
+<resources>
+    <string name="app_name">MobileDance</string>
+
+    <!-- Setup -->
+    <string name="setup_role_granted">✓ Default launcher — entering…</string>
+    <string name="setup_role_missing">Not set as default launcher yet (Home still opens your original launcher)</string>
+    <string name="setup_title">Phone Desktop Dance</string>
+    <string name="setup_subtitle">MobileDance · A dancing desktop made of real icons</string>
+    <string name="setup_explain">· Set it as your default launcher and the Home key opens a dancing desktop, where icons form a person playing basketball and dancing.\n· The dancing icons are real app shortcuts — tap one to launch the app.\n· Your old launcher\'s layout is not migrated; the first run creates a new desktop layout (up to 2 pages).\n· Everything works offline and needs no permissions; switch back to your original launcher anytime in the system \"Default home app\" settings — this app never modifies your original launcher data.</string>
+    <string name="setup_request_button">Set as Default Launcher</string>
+    <string name="setup_settings_button">Open System Launcher Settings</string>
+
+    <!-- Top bar -->
+    <string name="topbar_start">Start Dance</string>
+    <string name="topbar_settings">Settings</string>
+    <string name="topbar_apps">Apps</string>
+    <string name="topbar_exit">Exit</string>
+    <string name="topbar_next">Next</string>
+    <string name="topbar_pause">Pause</string>
+    <string name="topbar_resume">Resume</string>
+    <string name="topbar_stop">Stop</string>
+    <string name="topbar_date_format">MMM d EEEE</string>
+
+    <!-- App drawer -->
+    <string name="drawer_search_hint">Search apps</string>
+    <string name="drawer_title">App Drawer</string>
+    <string name="drawer_close">Close</string>
+    <string name="drawer_refresh">Refresh</string>
+
+    <!-- Home -->
+    <string name="home_remove_zone">Release to remove (app is not uninstalled)</string>
+    <string name="home_building">Building desktop…</string>
+    <string name="home_app_unavailable">App unavailable or uninstalled</string>
+    <string name="home_added">Added to desktop</string>
+    <string name="home_page_full">Current page is full</string>
+
+    <!-- Dance -->
+    <string name="dance_stage_not_ready">Desktop not ready yet</string>
+    <string name="dance_motion_unavailable">Motion asset unavailable</string>
+    <string name="dance_not_enough_icons">Not enough icons on this page (need at least %1$d)</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_motion_section">Motion (change after stopping; takes effect next start)</string>
+    <string name="settings_auto_play">Auto Play · dance through all motions</string>
+    <string name="settings_motion_value">Motion: %1$s</string>
+    <string name="settings_speed_section">Speed (0.5×–2.0×, applies immediately)</string>
+    <string name="settings_speed_label">Speed  %1$.1f×</string>
+    <string name="settings_stage_section">Stage scale (40%–85%, next start)</string>
+    <string name="settings_stage_label">Stage scale  %1$d%%</string>
+    <string name="settings_count_section">Participating icons (5–24, next start)</string>
+    <string name="settings_count_label">Participating icons  %1$d</string>
+    <string name="settings_bpm_section">Fixed tempo (60–180 BPM, next start)</string>
+    <string name="settings_bpm_label">Fixed tempo  %1$d BPM</string>
+    <string name="settings_other">Other</string>
+    <string name="settings_show_labels">Show icon labels</string>
+    <string name="settings_perf_lock">Performance lock: don\'t launch apps while dancing (prevents accidental taps)</string>
+    <string name="settings_reduce_motion">Reduce motion: ~30FPS saves battery</string>
+    <string name="settings_about">About &amp; Updates</string>
+    <string name="settings_version">Current version  v%1$s</string>
+    <string name="settings_repo">Project  %1$s</string>
+    <string name="settings_check_update">Check for Updates</string>
+    <string name="settings_checking">Checking…</string>
+    <string name="settings_check_failed">Update check failed — check your network</string>
+    <string name="settings_already_latest">Already up to date  v%1$s</string>
+    <string name="settings_new_version">New version available  %1$s</string>
+    <string name="settings_size_mb">(%1$.1f MB)</string>
+    <string name="settings_download_install">Download &amp; Install</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_downloading">Downloading update</string>
+    <string name="settings_cancel_download">Cancel Download</string>
+    <string name="settings_download_cancelled">Download cancelled</string>
+    <string name="settings_download_failed">Download failed — please retry</string>
+    <string name="settings_home_settings">System Launcher Settings</string>
+    <string name="settings_license">License (MIT)</string>
+    <string name="settings_footer_note">Built-in 103 original motions (99 poses + 4 base motions), procedurally generated (MIT); only \"Check for Updates\" accesses GitHub Releases online, everything else runs offline and no data is collected.</string>
+    <string name="settings_license_title">License</string>
+    <string name="settings_license_body">MIT License\n\nCopyright (c) 2026 paipiange\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nThe motion assets are original and procedurally generated (tools/generate_motions.py), MIT-licensed with this repository.</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_motion_duration"> · %1$ds</string>
+    <string name="settings_motion_ball"> · Ball</string>
+    <string name="settings_fallback_basketball">Basketball · Ji Ni Tai Mei</string>
+    <string name="settings_fallback_idle">Idle Breathing</string>
+    <string name="settings_fallback_wave">Arm Wave</string>
+    <string name="settings_fallback_squat">Squat Groove</string>
+
+    <!-- Online update -->
+    <string name="update_no_notes">(No release notes)</string>
+</resources>

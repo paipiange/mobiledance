@@ -5,6 +5,7 @@ import android.util.Log
 import com.paipiange.dancecore.model.MotionClip
 import com.paipiange.dancecore.motion.MotionParseException
 import com.paipiange.dancecore.motion.MotionParser
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.Json
 data class MotionCatalogEntry(
     val id: String,
     val name: String,
+    @SerialName("name_en") val nameEn: String = "",
     val hasBall: Boolean = false,
     val durationSec: Float = 0f
 )

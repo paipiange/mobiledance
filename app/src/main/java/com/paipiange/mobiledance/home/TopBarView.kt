@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import com.paipiange.mobiledance.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,18 +46,18 @@ class TopBarView(context: Context) : FrameLayout(context) {
         setShadowLayer(2f, 0f, 1f, Color.argb(140, 0, 0, 0))
     }
 
-    private val startButton = makeButton("开始蹦迪")
-    private val settingsButton = makeButton("设置")
-    private val drawerButton = makeButton("应用")
-    private val exitButton = makeButton("退出").apply {
+    private val startButton = makeButton(context.getString(R.string.topbar_start))
+    private val settingsButton = makeButton(context.getString(R.string.topbar_settings))
+    private val drawerButton = makeButton(context.getString(R.string.topbar_apps))
+    private val exitButton = makeButton(context.getString(R.string.topbar_exit)).apply {
         background = GradientDrawable().apply {
             setColor(Color.argb(200, 176, 40, 40))
             cornerRadius = dp(20).toFloat()
         }
     }
-    private val nextButton = makeButton("下一个")
-    private val pauseButton = makeButton("暂停")
-    private val stopButton = makeButton("停止")
+    private val nextButton = makeButton(context.getString(R.string.topbar_next))
+    private val pauseButton = makeButton(context.getString(R.string.topbar_pause))
+    private val stopButton = makeButton(context.getString(R.string.topbar_stop))
     private val speedButton = makeButton("1.0×")
     private val motionLabel = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -93,7 +94,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
     }
 
     fun updateDate() {
-        dateView.text = SimpleDateFormat("M月d日 EEEE", Locale.getDefault()).format(Date())
+        dateView.text = SimpleDateFormat(context.getString(R.string.topbar_date_format), Locale.getDefault()).format(Date())
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -127,7 +128,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
         danceMode = true
         motionLabel.text = motionName
         speedButton.text = String.format(Locale.getDefault(), "%.1f×", speed)
-        pauseButton.text = if (paused) "继续" else "暂停"
+        pauseButton.text = context.getString(if (paused) R.string.topbar_resume else R.string.topbar_pause)
         content.removeAllViews()
         content.addView(motionLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(nextButton, LinearLayout.LayoutParams(
@@ -141,7 +142,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
     }
 
     fun updatePaused(paused: Boolean) {
-        pauseButton.text = if (paused) "继续" else "暂停"
+        pauseButton.text = context.getString(if (paused) R.string.topbar_resume else R.string.topbar_pause)
     }
 
     fun updateSpeed(speed: Float) {

@@ -1,4 +1,90 @@
 <resources>
     <string name="app_name">拍片哥手机桌面蹦迪</string>
     <string name="app_name_en">MobileDance</string>
+
+    <!-- 引导页 -->
+    <string name="setup_role_granted">✓ 已是默认桌面，正在进入…</string>
+    <string name="setup_role_missing">尚未设置为默认桌面（按 Home 键仍会进入原桌面）</string>
+    <string name="setup_title">手机桌面蹦迪</string>
+    <string name="setup_subtitle">MobileDance · 真实图标组成的跳舞桌面</string>
+    <string name="setup_explain">· 设置为默认桌面后，按系统 Home 键进入会跳舞的桌面，图标组成本人形打篮球、跳舞。\n· 舞动的图标本身就是真实应用入口，点击即可启动应用。\n· 原厂桌面的图标布局不会自动迁移，首次使用会建立新的桌面布局（最多 2 页）。\n· 全部功能离线运行，不需要任何权限；随时可在系统“默认桌面”设置中换回原桌面，本应用不修改原桌面数据。</string>
+    <string name="setup_request_button">设置为默认桌面</string>
+    <string name="setup_settings_button">打开系统桌面设置</string>
+
+    <!-- 顶栏 -->
+    <string name="topbar_start">开始蹦迪</string>
+    <string name="topbar_settings">设置</string>
+    <string name="topbar_apps">应用</string>
+    <string name="topbar_exit">退出</string>
+    <string name="topbar_next">下一个</string>
+    <string name="topbar_pause">暂停</string>
+    <string name="topbar_resume">继续</string>
+    <string name="topbar_stop">停止</string>
+    <string name="topbar_date_format">M月d日 EEEE</string>
+
+    <!-- 应用抽屉 -->
+    <string name="drawer_search_hint">搜索应用</string>
+    <string name="drawer_title">应用抽屉</string>
+    <string name="drawer_close">关闭</string>
+    <string name="drawer_refresh">刷新</string>
+
+    <!-- 桌面 -->
+    <string name="home_remove_zone">松开移除（不卸载应用）</string>
+    <string name="home_building">正在构建桌面…</string>
+    <string name="home_app_unavailable">应用不可用或已卸载</string>
+    <string name="home_added">已添加到桌面</string>
+    <string name="home_page_full">当前页已满</string>
+
+    <!-- 舞蹈 -->
+    <string name="dance_stage_not_ready">桌面尚未就绪</string>
+    <string name="dance_motion_unavailable">动作素材不可用</string>
+    <string name="dance_not_enough_icons">当前页图标不足（至少 %1$d 个）</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_motion_section">动作（停止后更换，下次开始生效）</string>
+    <string name="settings_auto_play">自动连播 · 依次跳完全部姿势</string>
+    <string name="settings_motion_value">动作：%1$s</string>
+    <string name="settings_speed_section">速度（0.5×–2.0×，即时生效）</string>
+    <string name="settings_speed_label">速度  %1$.1f×</string>
+    <string name="settings_stage_section">舞台比例（40%–85%，下次开始生效）</string>
+    <string name="settings_stage_label">舞台比例  %1$d%%</string>
+    <string name="settings_count_section">参与图标数（5–24，下次开始生效）</string>
+    <string name="settings_count_label">参与图标数  %1$d</string>
+    <string name="settings_bpm_section">固定节拍（60–180 BPM，下次开始生效）</string>
+    <string name="settings_bpm_label">固定节拍  %1$d BPM</string>
+    <string name="settings_other">其他</string>
+    <string name="settings_show_labels">显示图标标签</string>
+    <string name="settings_perf_lock">表演锁：跳舞时不启动应用（防误触）</string>
+    <string name="settings_reduce_motion">减少动效：约 30FPS 省电</string>
+    <string name="settings_about">关于与更新</string>
+    <string name="settings_version">当前版本  v%1$s</string>
+    <string name="settings_repo">项目地址  %1$s</string>
+    <string name="settings_check_update">检查更新</string>
+    <string name="settings_checking">检查中…</string>
+    <string name="settings_check_failed">检查更新失败，请检查网络</string>
+    <string name="settings_already_latest">已是最新版本  v%1$s</string>
+    <string name="settings_new_version">发现新版本  %1$s</string>
+    <string name="settings_size_mb">（%1$.1f MB）</string>
+    <string name="settings_download_install">下载并安装</string>
+    <string name="settings_cancel">取消</string>
+    <string name="settings_downloading">正在下载更新</string>
+    <string name="settings_cancel_download">取消下载</string>
+    <string name="settings_download_cancelled">已取消下载</string>
+    <string name="settings_download_failed">下载失败，请重试</string>
+    <string name="settings_home_settings">系统桌面设置</string>
+    <string name="settings_license">许可证（MIT）</string>
+    <string name="settings_footer_note">内置 103 个原创动作（99 个姿势 + 4 个基础动作），参数化生成（MIT）；仅「检查更新」联网访问 GitHub Releases，其余功能离线运行，不采集任何数据。</string>
+    <string name="settings_license_title">许可证</string>
+    <string name="settings_license_body">MIT License\n\nCopyright (c) 2026 paipiange\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\n动作素材为原创参数化生成（tools/generate_motions.py），同仓库 MIT 授权。</string>
+    <string name="settings_close">关闭</string>
+    <string name="settings_motion_duration"> · %1$d秒</string>
+    <string name="settings_motion_ball"> · 含球</string>
+    <string name="settings_fallback_basketball">打篮球 鸡你太美</string>
+    <string name="settings_fallback_idle">静立呼吸</string>
+    <string name="settings_fallback_wave">摆臂挥手</string>
+    <string name="settings_fallback_squat">深蹲律动</string>
+
+    <!-- 在线更新 -->
+    <string name="update_no_notes">（无更新说明）</string>
 </resources>

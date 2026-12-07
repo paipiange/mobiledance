@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.paipiange.mobiledance.R
 import com.paipiange.mobiledance.launcher.LaunchableApp
 
 /**
@@ -42,7 +43,7 @@ class DrawerView(
     }
 
     private val searchBox = EditText(context).apply {
-        hint = "搜索应用"
+        hint = context.getString(R.string.drawer_search_hint)
         setHintTextColor(Color.argb(120, 255, 255, 255))
         setTextColor(Color.WHITE)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -77,13 +78,13 @@ class DrawerView(
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(context).apply {
-            text = "应用抽屉"
+            text = context.getString(R.string.drawer_title)
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             typeface = Typeface.DEFAULT_BOLD
         }
         val closeBtn = TextView(context).apply {
-            text = "关闭"
+            text = context.getString(R.string.drawer_close)
             setTextColor(Color.rgb(180, 160, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(dp(16), dp(10), 0, dp(10))
@@ -91,7 +92,7 @@ class DrawerView(
             setOnClickListener { close() }
         }
         val refreshBtn = TextView(context).apply {
-            text = "刷新"
+            text = context.getString(R.string.drawer_refresh)
             setTextColor(Color.rgb(180, 160, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(dp(16), dp(10), 0, dp(10))

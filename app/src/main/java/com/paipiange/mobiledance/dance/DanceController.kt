@@ -38,6 +38,9 @@ class DanceController(
     private val onActiveChanged: (Boolean) -> Unit,
     private val onSpeedPersist: (Float) -> Unit,
     private val onToast: (String) -> Unit,
+    private val toastStageNotReady: String,
+    private val toastMotionUnavailable: String,
+    private val toastNotEnoughIcons: (Int) -> String,
     private val onPreviewFrame: ((MotionClip, Float) -> Unit)? = null,
     private val onMotionPersist: (String) -> Unit = {}
 ) {
@@ -95,18 +98,21 @@ class DanceController(
 
     fun isActive(): Boolean = state != DanceState.IDLE
 
+    private fun clipName(clip: MotionClip?): String =
+        clip?.let { localizedMotionName(it.name, it.nameEn) } ?: ""
+
     // ---------- 状态机入口 ----------
 
     fun start() {
         if (state != DanceState.IDLE) return
         val page = pageProvider()
         if (page == null) {
-            onToast("桌面尚未就绪")
+            onToast(toastStageNotReady)
             return
         }
         val (sw, sh) = stageProvider()
         if (sw <= 0 || sh <= 0) {
-            onToast("桌面尚未就绪")
+            onToast(toastStageNotReady)
             return
         }
         val settings = settingsProvider()
@@ -125,7 +131,7 @@ class DanceController(
         val firstId = if (autoPlay) playlist[playlistIndex] else settings.motionId
         val clip = motionRepo.load(firstId)
         if (clip == null) {
-            onToast("动作素材不可用")
+            onToast(toastMotionUnavailable)
             return
         }
         val sorted = page.iconViews().sortedWith(
@@ -134,7 +140,7 @@ class DanceController(
         )
         val minTotal = if (clip.hasBall) 6 else 5
         if (sorted.size < minTotal) {
-            onToast("当前页图标不足（至少 $minTotal 个）")
+            onToast(toastNotEnoughIcons(minTotal))
             return
         }
         val wanted = settings.iconCount.coerceIn(minTotal, sorted.size)
@@ -182,7 +188,7 @@ class DanceController(
         speed = settings.speed
         state = DanceState.GATHERING
         onActiveChanged(true)
-        onUiState(DanceUiState(active = true, motionName = clip.name, speed = speed, paused = false))
+        onUiState(DanceUiState(active = true, motionName = clipName(clip), speed = speed, paused = false))
         onPreviewFrame?.invoke(clip, 0f)
         scheduler.start()
     }
@@ -198,7 +204,7 @@ class DanceController(
                 s.fromPose.copyFrom(s.current)
                 returnElapsed = 0f
                 state = DanceState.RETURNING
-                onUiState(DanceUiState(true, s.clip.name, speed, paused = false))
+                onUiState(DanceUiState(true, clipName(s.clip), speed, paused = false))
                 scheduler.start()
             }
             else -> {}
@@ -210,12 +216,12 @@ class DanceController(
             DanceState.DANCING -> {
                 state = DanceState.PAUSED
                 scheduler.stop()
-                onUiState(DanceUiState(true, session?.clip?.name ?: "", speed, paused = true))
+                onUiState(DanceUiState(true, clipName(session?.clip), speed, paused = true))
             }
             DanceState.PAUSED -> {
                 state = DanceState.DANCING
                 lastFrameNanos = 0L
-                onUiState(DanceUiState(true, session?.clip?.name ?: "", speed, paused = false))
+                onUiState(DanceUiState(true, clipName(session?.clip), speed, paused = false))
                 scheduler.start()
             }
             else -> {}
@@ -228,7 +234,7 @@ class DanceController(
         val next = steps.firstOrNull { it > cur + 1e-3f } ?: steps[0]
         speed = next
         onSpeedPersist(next)
-        onUiState(DanceUiState(true, session?.clip?.name ?: "", next, state == DanceState.PAUSED))
+        onUiState(DanceUiState(true, clipName(session?.clip), next, state == DanceState.PAUSED))
     }
 
     /** 强制复位：幂等，任何状态可调用；清零所有参与 View 的变换。 */
@@ -415,7 +421,7 @@ class DanceController(
         morphElapsed = 0f
         clipTime = leftover.coerceAtLeast(0f)
         s.engine.sampleInto(clipTime, s.target)
-        onUiState(DanceUiState(active = true, motionName = next.name, speed = speed, paused = false))
+        onUiState(DanceUiState(active = true, motionName = clipName(next), speed = speed, paused = false))
         onPreviewFrame?.invoke(next, clipTime)
     }
 
@@ -423,7 +429,7 @@ class DanceController(
         val st = settingsProvider()
         if (abs(st.speed - speed) > 1e-3f) {
             speed = st.speed
-            onUiState(DanceUiState(true, s.clip.name, speed, state == DanceState.PAUSED))
+            onUiState(DanceUiState(true, clipName(s.clip), speed, state == DanceState.PAUSED))
         }
     }
 
