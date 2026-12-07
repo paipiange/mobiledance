@@ -19,7 +19,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** 一个可启动入口的唯一标识：component + 用户 serial。 */
 data class AppKey(val componentFlat: String, val userSerial: Long)
 
-data class LaunchableApp(val key: AppKey, val label: String)
+data class LaunchableApp(
+    val key: AppKey,
+    val label: String,
+    val isSystem: Boolean = false,
+    val installTime: Long = 0L
+)
 
 data class AppCatalog(
     val apps: List<LaunchableApp>,
@@ -81,10 +86,18 @@ class AndroidAppRepository(private val context: Context) {
             .getOrDefault(emptyList())
             .filter { it.componentName.packageName != context.packageName }
         val collator = Collator.getInstance(Locale.getDefault())
+        val packageTimes = infos.map { it.componentName.packageName }.distinct().associateWith { pkg ->
+            @Suppress("DEPRECATION")
+            runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }
+                .getOrDefault(0L)
+        }
         val apps = infos.map { info ->
+            val flags = runCatching { info.applicationInfo.flags }.getOrDefault(0)
             LaunchableApp(
                 key = AppKey(info.componentName.flattenToString(), userSerial),
-                label = info.label?.toString() ?: info.componentName.className
+                label = info.label?.toString() ?: info.componentName.className,
+                isSystem = (flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
+                installTime = packageTimes[info.componentName.packageName] ?: 0L
             )
         }.sortedWith(
             Comparator { a: LaunchableApp, b: LaunchableApp ->
@@ -92,11 +105,6 @@ class AndroidAppRepository(private val context: Context) {
                 if (byLabel != 0) byLabel else a.key.componentFlat.compareTo(b.key.componentFlat)
             }
         )
-        val packageTimes = infos.map { it.componentName.packageName }.distinct().associateWith { pkg ->
-            @Suppress("DEPRECATION")
-            runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }
-                .getOrDefault(0L)
-        }
         return AppCatalog(
             apps,
             infos.associateBy { AppKey(it.componentName.flattenToString(), userSerial) },

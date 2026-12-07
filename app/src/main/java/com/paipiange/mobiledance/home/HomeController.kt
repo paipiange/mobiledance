@@ -340,11 +340,15 @@ class HomeController(
             }.collect { state -> render(state) }
         }
         scope.launch {
-            // 首次初始化：等应用列表加载后原子填充
+            // 首次初始化：等应用列表加载后原子填充。
+            // 只填用户自己安装的应用（按安装时间升序，先装的在前），
+            // 系统应用留在抽屉里不自动上桌面；全部是系统应用时才兜底全量填充。
             val catalog = withTimeoutOrNull(15000) {
                 appRepo.catalog.first { it.apps.isNotEmpty() }
             } ?: appRepo.catalog.value
-            layoutRepo.ensureInitialized(catalog.apps, COLS, currentRows)
+            val userApps = catalog.apps.filter { !it.isSystem }.sortedBy { it.installTime }
+            val fillApps = if (userApps.isNotEmpty()) userApps else catalog.apps
+            layoutRepo.ensureInitialized(fillApps, COLS, currentRows)
         }
     }
 

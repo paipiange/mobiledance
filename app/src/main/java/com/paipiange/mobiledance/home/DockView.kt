@@ -97,7 +97,8 @@ class DockView(
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
         slotWidth = w / slotCount.toFloat()
-        val iw = (slotWidth * 0.6f).toInt().coerceAtMost(iconSizePx)
+        // 按整格宽度测量：图像仍由高度限制决定大小，标签获得整格宽度不被截断
+        val iw = slotWidth.toInt()
         val ih = (h * 0.55f).toInt().coerceAtMost(iconSizePx + dp(22))
         for (v in itemViews.values) {
             v.measure(

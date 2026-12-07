@@ -42,6 +42,7 @@ class IconView(context: Context) : FrameLayout(context) {
         gravity = Gravity.CENTER_HORIZONTAL
         maxLines = 1
         setSingleLine(true)
+        ellipsize = android.text.TextUtils.TruncateAt.END
         isDuplicateParentStateEnabled = false
     }
 
