@@ -13,3 +13,6 @@ dance-core/build/
 *.aab
 *.keystore
 *.jks
+
+# 共享调试签名（CI 与本地构建签名一致，保证在线更新可升级）
+!keystore/mobiledance-debug.jks

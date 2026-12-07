@@ -33,9 +33,11 @@ import com.paipiange.mobiledance.storage.LauncherSettings
 import com.paipiange.mobiledance.storage.SettingsRepository
 import com.paipiange.mobiledance.storage.WorkspaceItemEntity
 import com.paipiange.mobiledance.storage.WorkspacePageEntity
+import com.paipiange.mobiledance.update.UpdateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -67,6 +69,9 @@ class HomeController(
         const val CELL_DP = 112f
         const val DOCK_HEIGHT_DP = 80f
         const val TOP_BAR_DP = 56f
+
+        /** 本次进程已提示过的新版本 tag（启动静默检查只提示一次）。 */
+        private var lastUpdateToastTag: String? = null
     }
 
     lateinit var pager: WorkspacePagerView
@@ -94,6 +99,8 @@ class HomeController(
 
     var onShowToast: (String) -> Unit = {}
 
+    private val updateManager by lazy { UpdateManager(activity) }
+
     private var pageIds: List<String> = emptyList()
     private var currentRows = DEFAULT_ROWS
     private var lastState: LayoutState? = null
@@ -103,6 +110,7 @@ class HomeController(
     private var lastPagerH = 0
 
     private val labels = HashMap<AppKey, String>()
+    private val appsByKey = HashMap<AppKey, LaunchableApp>()
     private val icons = HashMap<AppKey, Drawable>()
     private val loadingKeys = HashSet<AppKey>()
 
@@ -140,6 +148,7 @@ class HomeController(
             onSpeedTap = { danceController?.cycleSpeed() }
             onOpenDrawer = { openDrawer() }
             onOpenSettings = {
+                topBar.setUpdateBadge(false)
                 activity.startActivity(
                     android.content.Intent(activity, com.paipiange.mobiledance.settings.SettingsActivity::class.java)
                 )
@@ -354,6 +363,19 @@ class HomeController(
             val fillApps = if (userApps.isNotEmpty()) userApps else catalog.apps
             layoutRepo.ensureInitialized(fillApps, COLS, currentRows)
         }
+        scope.launch {
+            // 启动静默检查更新：桌面就绪后后台查一次 GitHub Releases，
+            // 有新版本则设置按钮加红点 + toast 提示（本次进程仅提示一次），失败静默。
+            delay(5000)
+            val latest = updateManager.fetchLatest() ?: return@launch
+            val current = updateManager.currentVersion()
+            if (!updateManager.isNewer(latest.tag, current)) return@launch
+            topBar.setUpdateBadge(true)
+            if (lastUpdateToastTag != latest.tag) {
+                lastUpdateToastTag = latest.tag
+                onShowToast(activity.getString(R.string.update_available_toast, latest.tag))
+            }
+        }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -367,7 +389,11 @@ class HomeController(
 
     private fun onCatalog(catalog: com.paipiange.mobiledance.launcher.AppCatalog) {
         labels.clear()
-        for (app in catalog.apps) labels[app.key] = app.label
+        appsByKey.clear()
+        for (app in catalog.apps) {
+            labels[app.key] = app.label
+            appsByKey[app.key] = app
+        }
         val gone = icons.keys - labels.keys
         for (k in gone) icons.remove(k)
         // 广播错过（进程死亡期间卸载/禁用）：目录中已不存在的布局项在这里兜底清理
@@ -621,6 +647,9 @@ class HomeController(
         appRepo.refresh() // 打开抽屉即全量校对应用目录（新增/卸载/更新即时可见）
         drawer.open()
     }
+
+    /** 长按菜单查询：按 AppKey 找应用信息（判断是否系统应用）。 */
+    fun appForKey(key: AppKey): LaunchableApp? = appsByKey[key]
 
     fun closeDrawer() {
         drawer.close()

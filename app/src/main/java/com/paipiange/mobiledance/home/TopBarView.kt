@@ -66,6 +66,21 @@ class TopBarView(context: Context) : FrameLayout(context) {
         gravity = Gravity.CENTER
     }
 
+    /** 设置按钮右上角红点：发现新版本时点亮。 */
+    private val updateBadge = TextView(context).apply {
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(232, 60, 60))
+        }
+        visibility = View.GONE
+    }
+    private val settingsWrapper = FrameLayout(context).apply {
+        addView(settingsButton, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(updateBadge, FrameLayout.LayoutParams(dp(15), dp(15), Gravity.TOP or Gravity.END))
+    }
+
     var onStartDance: (() -> Unit)? = null
     var onNextDance: (() -> Unit)? = null
     var onPauseResume: (() -> Unit)? = null
@@ -116,12 +131,16 @@ class TopBarView(context: Context) : FrameLayout(context) {
         content.addView(clockBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         content.addView(drawerButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        content.addView(settingsButton, LinearLayout.LayoutParams(
+        content.addView(settingsWrapper, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         content.addView(startButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         content.addView(exitButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    fun setUpdateBadge(show: Boolean) {
+        updateBadge.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     fun setDanceMode(motionName: String, speed: Float, paused: Boolean) {

@@ -34,7 +34,7 @@ import com.paipiange.mobiledance.update.UpdateManager
 import kotlinx.coroutines.launch
 
 /**
- * 设置页（M4）：动作（103 个内置姿势下拉选择 + 自动连播）、速度、舞台比例、参与图标数、
+ * 设置页（M4）：动作（124 个内置动作下拉选择 + 自动连播）、速度、舞台比例、参与图标数、
  * 固定节拍、显示标签、表演锁、减少动效；以及系统桌面设置与许可证入口。
  * 全部写入 DataStore；速度与减少动效即时生效，其余下次开始跳舞时生效。
  */
@@ -277,13 +277,24 @@ class SettingsActivity : AppCompatActivity() {
             show()
         }
         lifecycleScope.launch {
-            val apk = updateManager.downloadApk(release) { done, total ->
-                if (total > 0) {
+            val apk = updateManager.downloadApk(
+                release,
+                onProgress = { done, total ->
+                    if (total > 0) {
+                        runOnUiThread {
+                            progress.progress = (done * 100 / total).toInt().coerceIn(0, 100)
+                        }
+                    }
+                },
+                onMirrorSwitched = { mirror ->
                     runOnUiThread {
-                        progress.progress = (done * 100 / total).toInt().coerceIn(0, 100)
+                        progress.setMessage(
+                            if (mirror) "${release.tag} ${getString(R.string.settings_download_mirror)}"
+                            else release.tag
+                        )
                     }
                 }
-            }
+            )
             updateBusy = false
             runOnUiThread { progress.dismiss() }
             if (apk == null) {
@@ -336,7 +347,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-    /** 动作下拉列表：自动连播 + 103 个动作，选择单个动作时自动关闭连播。 */
+    /** 动作下拉列表：自动连播 + 124 个动作，选择单个动作时自动关闭连播。 */
     private fun showMotionDropdown() {
         val labels = ArrayList<String>(catalog.size + 1)
         labels.add(getString(R.string.settings_auto_play))

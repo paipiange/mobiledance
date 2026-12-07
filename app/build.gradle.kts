@@ -13,13 +13,28 @@ android {
         applicationId = "com.paipiange.mobiledance"
         minSdk = 29
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.4.5"
+        versionCode = 8
+        versionName = "0.4.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // 共享签名：仓库内固定密钥，本地与 CI 构建签名一致，
+    // 保证任意渠道下载的 APK 都能互相覆盖升级（在线更新不因签名不同而失败）。
+    signingConfigs {
+        create("shared") {
+            storeFile = rootProject.file("keystore/mobiledance-debug.jks")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
+            signingConfig = signingConfigs.getByName("shared")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

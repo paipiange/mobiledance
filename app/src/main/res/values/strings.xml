@@ -35,6 +35,11 @@
     <string name="home_added">已添加到桌面</string>
     <string name="home_page_full">当前页已满</string>
 
+    <!-- 图标长按菜单 -->
+    <string name="icon_menu_remove">移除</string>
+    <string name="icon_menu_app_info">应用信息</string>
+    <string name="icon_menu_uninstall">卸载</string>
+
     <!-- 舞蹈 -->
     <string name="dance_stage_not_ready">桌面尚未就绪</string>
     <string name="dance_motion_unavailable">动作素材不可用</string>
@@ -69,12 +74,13 @@
     <string name="settings_download_install">下载并安装</string>
     <string name="settings_cancel">取消</string>
     <string name="settings_downloading">正在下载更新</string>
+    <string name="settings_download_mirror">（镜像加速）</string>
     <string name="settings_cancel_download">取消下载</string>
     <string name="settings_download_cancelled">已取消下载</string>
     <string name="settings_download_failed">下载失败，请重试</string>
     <string name="settings_home_settings">系统桌面设置</string>
     <string name="settings_license">许可证（MIT）</string>
-    <string name="settings_footer_note">内置 103 个原创动作（99 个姿势 + 4 个基础动作），参数化生成（MIT）；仅「检查更新」联网访问 GitHub Releases，其余功能离线运行，不采集任何数据。</string>
+    <string name="settings_footer_note">内置 124 个原创动作（120 个姿势 + 4 个基础动作），参数化生成（MIT）；仅「检查更新」联网访问 GitHub Releases，其余功能离线运行，不采集任何数据。</string>
     <string name="settings_license_title">许可证</string>
     <string name="settings_license_body">MIT License\n\nCopyright (c) 2026 paipiange\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\n动作素材为原创参数化生成（tools/generate_motions.py），同仓库 MIT 授权。</string>
     <string name="settings_close">关闭</string>
@@ -87,4 +93,5 @@
 
     <!-- 在线更新 -->
     <string name="update_no_notes">（无更新说明）</string>
+    <string name="update_available_toast">发现新版本 v%1$s，点「设置」可更新</string>
 </resources>

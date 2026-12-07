@@ -34,6 +34,11 @@
     <string name="home_added">Added to desktop</string>
     <string name="home_page_full">Current page is full</string>
 
+    <!-- Icon long-press menu -->
+    <string name="icon_menu_remove">Remove</string>
+    <string name="icon_menu_app_info">App info</string>
+    <string name="icon_menu_uninstall">Uninstall</string>
+
     <!-- Dance -->
     <string name="dance_stage_not_ready">Desktop not ready yet</string>
     <string name="dance_motion_unavailable">Motion asset unavailable</string>
@@ -68,12 +73,13 @@
     <string name="settings_download_install">Download &amp; Install</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_downloading">Downloading update</string>
+    <string name="settings_download_mirror">(via mirror)</string>
     <string name="settings_cancel_download">Cancel Download</string>
     <string name="settings_download_cancelled">Download cancelled</string>
     <string name="settings_download_failed">Download failed — please retry</string>
     <string name="settings_home_settings">System Launcher Settings</string>
     <string name="settings_license">License (MIT)</string>
-    <string name="settings_footer_note">Built-in 103 original motions (99 poses + 4 base motions), procedurally generated (MIT); only \"Check for Updates\" accesses GitHub Releases online, everything else runs offline and no data is collected.</string>
+    <string name="settings_footer_note">Built-in 124 original motions (120 poses + 4 base motions), procedurally generated (MIT); only \"Check for Updates\" accesses GitHub Releases online, everything else runs offline and no data is collected.</string>
     <string name="settings_license_title">License</string>
     <string name="settings_license_body">MIT License\n\nCopyright (c) 2026 paipiange\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nThe motion assets are original and procedurally generated (tools/generate_motions.py), MIT-licensed with this repository.</string>
     <string name="settings_close">Close</string>
@@ -86,4 +92,5 @@
 
     <!-- Online update -->
     <string name="update_no_notes">(No release notes)</string>
+    <string name="update_available_toast">New version v%1$s — update in Settings</string>
 </resources>

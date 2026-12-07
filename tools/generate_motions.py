@@ -5,7 +5,7 @@ MobileDance 原创动作素材生成器（路线 A：独立自制，与 desktopd
 
 生成 17 关节点、top_left_normalized 坐标系的循环动作 JSON：
   4 个基础动作（basketball/idle/wave/squat，篮球为首个动作）
-  99 个新增姿势（pose_001..pose_099，13 个舞步家族 × 7 变体 + 8 个球类动作）
+  120 个新增姿势（pose_001..pose_120，16 个舞步家族 × 7 变体 + 8 个球类动作）
   以及 motions/index.json 目录（供设置页选择与自动连播）。
 每个动作含中英双语名（name / name_en）。
 
@@ -42,6 +42,9 @@ HEADBOB_NAMES = ["点头律动", "摇头晃脑", "头部节拍", "点头哈腰",
 FLAP_NAMES = ["振翅飞翔", "小鸟展翅", "扑腾翅膀", "飞翔舞步", "展翅高飞", "翅膀扇动", "雏鸟学飞"]
 ROW_NAMES = ["划船舞", "双桨划动", "龙舟节拍", "划桨律动", "舟行水面", "摇橹舞步", "泛舟湖上"]
 JUMPJACK_NAMES = ["开合跳", "大字跳", "星形跳", "欢跳开合", "开合节拍", "起跳开合", "展体跳跃"]
+WIPER_NAMES = ["擦玻璃舞", "画圈擦窗", "左右擦窗", "上下擦窗", "双圈擦窗", "侧身擦窗", "八字擦窗"]
+HORSE_NAMES = ["骑马舞", "策马奔腾", "扬鞭骑马", "勒马回头", "马步弹动", "骑马侧步", "骏马踏步"]
+GESTURE_NAMES = ["手势比心", "双手爱心", "点赞手势", "挥手问好", "鼓掌拍手", "剪刀手势", "兰花手势"]
 BALL_NAMES = ["低空运球", "高运球", "左右运球", "变速运球", "抛球接球", "高抛接球", "绕腰转球", "反绕腰球"]
 
 # ---------------- 英文名（app 语言为非中文时显示） ----------------
@@ -71,6 +74,12 @@ ROW_EN = ["Rowing Dance", "Twin Oars", "Dragon Boat Beat", "Paddle Groove",
           "Boat on Water", "Sculling Step", "Lake Rowing"]
 JUMPJACK_EN = ["Jumping Jack", "Star Jump", "Star Shape Jump", "Happy Jacks",
                "Jack Beat", "Takeoff Jacks", "Full Stretch Jump"]
+WIPER_EN = ["Window Wipe", "Circle Wipe", "Side Wipe", "Up-Down Wipe",
+            "Double Circle Wipe", "Side Lean Wipe", "Figure-Eight Wipe"]
+HORSE_EN = ["Horse Ride", "Gallop", "Whip the Horse", "Rein Pull",
+            "Riding Bounce", "Side Ride", "Horse Trot"]
+GESTURE_EN = ["Heart Sign", "Hand Heart", "Thumbs Up", "Hello Wave",
+              "Clap Hands", "V Sign", "Orchid Sign"]
 BALL_EN = ["Low Dribble", "High Dribble", "Side Dribble", "Variable Dribble",
            "Toss & Catch", "High Toss & Catch", "Waist Spin", "Reverse Waist Spin"]
 
@@ -230,7 +239,7 @@ def basketball_ball(t):
     return x, y, 0.055, 1.0
 
 
-# ================= 13 个无球舞步家族（每个由 seed 派生变体） =================
+# ================= 16 个无球舞步家族（每个由 seed 派生变体） =================
 
 def fam_sway(seed):
     rng = random.Random(seed)
@@ -626,6 +635,93 @@ def fam_jumpjack(seed):
     return pose, None, dur
 
 
+def fam_wiper(seed):
+    """擦玻璃：双手在身前画圈（李萨如图），双圈变体为反向。"""
+    rng = random.Random(seed)
+    rad = 0.07 + rng.random() * 0.06
+    cyc = rng.choice([1, 1, 2, 2, 3])
+    reverse = rng.random() < 0.5
+    dur = 4.0
+
+    def pose(t, p):
+        p = dict(p)
+        cx = osc(t, dur, cyc, math.pi / 2) * rad
+        cy = osc(t, dur, cyc) * rad * 0.75
+        sgn = -1.0 if reverse else 1.0
+        p["lwri"] = P(p["lwri"][0] - 0.06 + cx, p["lwri"][1] - 0.10 + cy)
+        p["rwri"] = P(p["rwri"][0] + 0.06 + cx * sgn, p["rwri"][1] - 0.10 + cy)
+        p["lelb"] = P(p["lelb"][0] - 0.03 + cx * 0.5, p["lelb"][1] - 0.05 + cy * 0.4)
+        p["relb"] = P(p["relb"][0] + 0.03 + cx * 0.5 * sgn, p["relb"][1] - 0.05 + cy * 0.4)
+        s = osc(t, dur, 2) * 0.02
+        p["root"] = P(p["root"][0] + s, p["root"][1])
+        p["nose"] = P(p["nose"][0] + s * 0.7, p["nose"][1])
+        p["lear"] = P(p["lear"][0] + s * 0.7, p["lear"][1])
+        p["rear"] = P(p["rear"][0] + s * 0.7, p["rear"][1])
+        return clamp_pose(p)
+    return pose, None, dur
+
+
+def fam_horse(seed):
+    """骑马舞：双手前握缰绳弹动，双脚交替抬膝。"""
+    rng = random.Random(seed)
+    cyc = rng.choice([2, 2, 4])
+    amp = 0.03 + rng.random() * 0.03
+    dur = 4.0
+
+    def pose(t, p):
+        p = dict(p)
+        bob = amp * max(0.0, osc(t, dur, cyc))
+        for k in ("root", "lhip", "rhip", "neck", "nose", "lear", "rear"):
+            p[k] = P(p[k][0], p[k][1] + bob)
+        alt = osc(t, dur, 2)
+        p["lkne"] = P(p["lkne"][0], p["lkne"][1] - 0.06 * max(0.0, alt))
+        p["rkne"] = P(p["rkne"][0], p["rkne"][1] - 0.06 * max(0.0, -alt))
+        p["lank"] = P(p["lank"][0] + 0.02 * alt, p["lank"][1] - 0.04 * max(0.0, alt))
+        p["rank"] = P(p["rank"][0] + 0.02 * alt, p["rank"][1] - 0.04 * max(0.0, -alt))
+        pump = 0.04 * max(0.0, osc(t, dur, cyc))
+        p["lwri"] = P(p["lwri"][0] + 0.10 - pump, p["lwri"][1] - 0.03)
+        p["rwri"] = P(p["rwri"][0] - 0.10 + pump, p["rwri"][1] - 0.03)
+        p["lelb"] = P(p["lelb"][0] + 0.02 - pump * 0.5, p["lelb"][1] - 0.02)
+        p["relb"] = P(p["relb"][0] - 0.02 + pump * 0.5, p["relb"][1] - 0.02)
+        return clamp_pose(p)
+    return pose, None, dur
+
+
+def fam_gesture(seed):
+    """手势舞：胸前比心/点赞/鼓掌三种手势（整周期正弦驱动）。"""
+    rng = random.Random(seed)
+    cyc = rng.choice([1, 2, 2])
+    amp = 0.04 + rng.random() * 0.04
+    mode = rng.choice(["heart", "up", "clap"])
+    dur = 4.0
+
+    def pose(t, p):
+        p = dict(p)
+        s = osc(t, dur, cyc)
+        if mode == "heart":
+            apart = amp * max(0.0, -s)
+            p["lwri"] = P(p["lwri"][0] + 0.09 - apart, p["lwri"][1] - 0.06)
+            p["rwri"] = P(p["rwri"][0] - 0.09 + apart, p["rwri"][1] - 0.06)
+            p["lelb"] = P(p["lelb"][0] + 0.02, p["lelb"][1] - 0.02 - apart * 0.4)
+            p["relb"] = P(p["relb"][0] - 0.02, p["relb"][1] - 0.02 - apart * 0.4)
+        elif mode == "up":
+            u = max(0.0, s) * 0.07
+            p["rwri"] = P(p["rwri"][0] + 0.05, p["rwri"][1] - 0.05 - u)
+            p["relb"] = P(p["relb"][0] + 0.02, p["relb"][1] - 0.02 - u * 0.5)
+            p["lwri"] = P(p["lwri"][0] - 0.04 + 0.01 * osc(t, dur, 2), p["lwri"][1] + 0.02)
+        else:
+            apart = amp * max(0.0, -s)
+            p["lwri"] = P(p["lwri"][0] + 0.09 - apart, p["lwri"][1] - 0.05)
+            p["rwri"] = P(p["rwri"][0] - 0.09 + apart, p["rwri"][1] - 0.05)
+        head = 0.008 * osc(t, dur, 2)
+        p["neck"] = P(p["neck"][0], p["neck"][1] + head)
+        p["nose"] = P(p["nose"][0], p["nose"][1] + head)
+        p["lear"] = P(p["lear"][0], p["lear"][1] + head)
+        p["rear"] = P(p["rear"][0], p["rear"][1] + head)
+        return clamp_pose(p)
+    return pose, None, dur
+
+
 # ================= 8 个球类动作（周期整除时长 → 循环无缝） =================
 
 def fam_dribble(seed, kind):
@@ -749,7 +845,7 @@ def fam_circle(seed, reverse):
     return pose, ball, dur
 
 
-# ================= 组装 99 个姿势（家族轮转穿插球类，避免连播单调） =================
+# ================= 组装 120 个姿势（家族轮转穿插球类，避免连播单调） =================
 
 NON_BALL_FAMS = [
     (SWAY_NAMES, SWAY_EN, fam_sway), (WAVE_NAMES, WAVE_EN, fam_wave),
@@ -759,6 +855,8 @@ NON_BALL_FAMS = [
     (STEP_NAMES, STEP_EN, fam_step), (HEADBOB_NAMES, HEADBOB_EN, fam_headbob),
     (FLAP_NAMES, FLAP_EN, fam_flap), (ROW_NAMES, ROW_EN, fam_row),
     (JUMPJACK_NAMES, JUMPJACK_EN, fam_jumpjack),
+    (WIPER_NAMES, WIPER_EN, fam_wiper), (HORSE_NAMES, HORSE_EN, fam_horse),
+    (GESTURE_NAMES, GESTURE_EN, fam_gesture),
 ]
 
 BALL_SPECS = [
@@ -778,14 +876,15 @@ def build_pose_specs():
     for i in range(7):
         for names, names_en, fam in NON_BALL_FAMS:
             order.append((names[i], names_en[i], partial(fam)))
-    ball_at = {11, 22, 33, 44, 55, 66, 77, 88}
+    # 8 个球类动作均匀散布在 112 个无球姿势之间（每 14 个插 1 个）
+    ball_at = {14, 28, 42, 56, 70, 84, 98, 112}
     specs = []
     ball_iter = iter(BALL_SPECS)
     for idx, spec in enumerate(order, start=1):
         specs.append(spec)
         if idx in ball_at:
             specs.append(next(ball_iter))
-    assert len(specs) == 99, len(specs)
+    assert len(specs) == 120, len(specs)
     return specs
 
 

@@ -29,13 +29,15 @@ class DockView(
 
     private var downX = 0f
     private var downY = 0f
+    private var longPressFired = false
     private var longPressDragging = false
     private var downIcon: IconView? = null
     private val longPressRunnable = Runnable {
         if (longPressDragging || danceLocked) return@Runnable
-        downIcon?.let { icon ->
-            longPressDragging = true
-            dragHost.onDragStart(icon, downX, downY)
+        if (downIcon != null) {
+            // 长按进入待定：不动则抬起弹菜单，移动超阈值转为拖动
+            longPressFired = true
+            downIcon?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
     }
 
@@ -135,6 +137,7 @@ class DockView(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.rawX; downY = ev.rawY
+                longPressFired = false
                 longPressDragging = false
                 downIcon = findIconAt(ev.x, ev.y)
                 removeCallbacks(longPressRunnable)
@@ -142,13 +145,35 @@ class DockView(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (longPressDragging) return true
+                if (longPressFired && downIcon != null) {
+                    // 长按已触发：移动超过阈值 → 转为拖动
+                    if (abs(ev.rawX - downX) > touchSlop || abs(ev.rawY - downY) > touchSlop) {
+                        longPressDragging = true
+                        dragHost.onDragStart(downIcon!!, ev.rawX, ev.rawY)
+                        return true
+                    }
+                    return false
+                }
                 if (abs(ev.rawX - downX) > touchSlop || abs(ev.rawY - downY) > touchSlop) {
                     removeCallbacks(longPressRunnable)
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRunnable)
                 if (longPressDragging) return true
+                if (longPressFired) {
+                    // 长按原地抬起：弹菜单（不移除图标）
+                    longPressFired = false
+                    downIcon?.let { dragHost.onLongPressMenu(it) }
+                    downIcon = null
+                    return true
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPressRunnable)
+                if (longPressDragging) return true
+                longPressFired = false
+                downIcon = null
             }
         }
         return false

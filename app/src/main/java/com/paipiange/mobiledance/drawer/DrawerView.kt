@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.paipiange.mobiledance.R
 import com.paipiange.mobiledance.launcher.LaunchableApp
+import com.paipiange.mobiledance.util.PinyinIndex
 
 /**
  * 应用抽屉：底部滑出面板。点击启动应用，长按添加到桌面。
@@ -127,8 +128,12 @@ class DrawerView(
 
     private fun filter() {
         val q = searchBox.text?.toString()?.trim().orEmpty()
+        val ql = q.lowercase()
         val filtered = if (q.isEmpty()) allApps
-        else allApps.filter { it.label.contains(q, ignoreCase = true) }
+        else allApps.filter {
+            it.label.contains(q, ignoreCase = true) ||
+                PinyinIndex.forLabel(it.label).let { e -> e.pinyin.contains(ql) || e.initials.contains(ql) }
+        }
         adapter.submitList(filtered)
     }
 

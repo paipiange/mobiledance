@@ -35,12 +35,12 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 
 58 个单元测试覆盖：解析校验、循环采样、槽位分配边界（4/25 拒绝）、舞台边界、角度钳制、球自旋、确定性等。
 
-## 动作素材（103 个，全部原创参数化生成）
+## 动作素材（124 个，全部原创参数化生成）
 
 `tools/generate_motions.py`（MIT）生成 `app/src/main/assets/motions/`：
 
-- **4 个基础动作**：idle 静立呼吸 / wave 摆臂挥手 / squat 深蹲律动 / basketball 篮球运球（8s 含球）。
-- **99 个姿势** `pose_001..pose_099`：13 个舞步家族（摇摆/挥手/弹跳/深蹲/出拳/举手/扭腰/画圈胯/点步/点头/振翅/划船/开合跳）× 7 个种子变体 + 8 个球类技巧（高低/左右/变速运球、抛接、绕腰转球）。
+- **4 个基础动作**：idle 静立呼吸 / wave 摆臂挥手 / squat 深蹲律动 / basketball 篮球运球（8s 含球，目录第一位）。
+- **120 个姿势** `pose_001..pose_120`：16 个舞步家族（摇摆/挥手/弹跳/深蹲/出拳/举手/扭腰/画圈胯/点步/点头/振翅/划船/开合跳/擦玻璃/骑马/手势舞）× 7 个种子变体 + 8 个球类技巧（高低/左右/变速运球、抛接、绕腰转球），球类均匀穿插。
 - 全部 120 BPM 参考节拍、15fps；**所有驱动波形为整周期正弦 → 循环首尾姿态一致（无缝缝合）**；球类动作的拍球/抛球/绕圈周期均整除时长。
 - 生成器内置校验（与 MotionParser 规则对齐：17 关节、坐标范围、时间严格递增、球字段、首末帧缝合），校验失败即抛错。
 - **`motions/index.json` 目录**：{id, name, hasBall, durationSec} 列表，供设置页渲染选择列表与自动连播的播放顺序（球类动作均匀穿插，避免连播单调）。
@@ -74,7 +74,7 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 - **图标刷新**：双层缓存失效（IconCache 位图层 + HomeController Drawable 层）——包更新时间变化即作废重载，逐 key 印章丢弃过期在途加载；进程死亡错过的卸载广播由目录校对时的悬空 AppKey 修剪兜底；抽屉「刷新」按钮一键全量重载。
 - **布局持久化**：Room（`LauncherDatabase`）：页面、单元格（packageName/activityName/label/坐标）、Dock、抽屉隐藏项；`LayoutRepository` 统一读写。
 - **拖拽**：DragHost 抽象（页面/Dock/抽屉各自实现），DragController 统一处理拖动影子、目标判定、落位回写与持久化。
-- **设置**：DataStore Preferences（`SettingsRepository`）——动作 id、自动连播、速度、舞台大小、图标数、BPM、显示标签、性能锁、低功耗。动作选择为下拉列表（ListPopupWindow，自动连播 + 103 动作，带时长/含球标注）。
+- **设置**：DataStore Preferences（`SettingsRepository`）——动作 id、自动连播、速度、舞台大小、图标数、BPM、显示标签、性能锁、低功耗。动作选择为下拉列表（ListPopupWindow，自动连播 + 124 动作，带时长/含球标注）。
 - **在线更新**（`UpdateManager`）：查 GitHub Releases API（`releases/latest`）拿最新 tag 与 APK 资产，版本按三段数字比较（tag 去 v 前缀）；下载到 `cache/updates/`（同 tag 同字节数复用），FileProvider 授权后拉起系统安装器（`REQUEST_INSTALL_PACKAGES`）。设置页「关于与更新」显示当前版本（PackageManager 读 versionName）与仓库地址。
 
 ## 关键设计取舍

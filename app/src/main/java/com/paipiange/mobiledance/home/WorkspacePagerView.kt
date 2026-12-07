@@ -33,20 +33,16 @@ class WorkspacePagerView(
 
     private var downX = 0f
     private var downY = 0f
-    private var downRawX = 0f
-    private var downRawY = 0f
     private var lastX = 0f
     private var tracking = false
     private var longPressFired = false
     private var longPressDragging = false
     private var downIcon: IconView? = null
     private val longPressRunnable = Runnable {
-        if (!tracking && !danceLocked) {
-            downIcon?.let { icon ->
-                longPressFired = true
-                longPressDragging = true
-                dragHost.onDragStart(icon, downRawX, downRawY)
-            }
+        if (!tracking && !danceLocked && downIcon != null) {
+            // 长按进入待定：不动则抬起弹菜单，移动超阈值转为拖动
+            longPressFired = true
+            downIcon?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
     }
 
@@ -117,7 +113,6 @@ class WorkspacePagerView(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x; downY = ev.y; lastX = ev.x
-                downRawX = ev.rawX; downRawY = ev.rawY
                 tracking = false
                 longPressFired = false
                 longPressDragging = false
@@ -126,6 +121,15 @@ class WorkspacePagerView(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (longPressDragging) return true
+                if (longPressFired && downIcon != null) {
+                    // 长按已触发：移动超过阈值 → 转为拖动
+                    if (abs(ev.x - downX) > touchSlop || abs(ev.y - downY) > touchSlop) {
+                        longPressDragging = true
+                        dragHost.onDragStart(downIcon!!, ev.rawX, ev.rawY)
+                        return true
+                    }
+                    return false
+                }
                 val dx = ev.x - downX
                 val dy = ev.y - downY
                 if (abs(dx) > touchSlop && abs(dx) > abs(dy) && !danceLocked) {
@@ -134,9 +138,22 @@ class WorkspacePagerView(
                     return true
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRunnable)
                 if (longPressDragging) return true
+                if (longPressFired) {
+                    // 长按原地抬起：弹菜单（不移除图标）
+                    longPressFired = false
+                    downIcon?.let { dragHost.onLongPressMenu(it) }
+                    downIcon = null
+                    return true
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPressRunnable)
+                if (longPressDragging) return true
+                longPressFired = false
+                downIcon = null
             }
         }
         return false
