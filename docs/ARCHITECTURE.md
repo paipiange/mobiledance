@@ -75,6 +75,7 @@ MobileDance 是一个 Android 桌面（HOME）应用：真实图标组成的人�
 - **布局持久化**：Room（`LauncherDatabase`）：页面、单元格（packageName/activityName/label/坐标）、Dock、抽屉隐藏项；`LayoutRepository` 统一读写。
 - **拖拽**：DragHost 抽象（页面/Dock/抽屉各自实现），DragController 统一处理拖动影子、目标判定、落位回写与持久化。
 - **设置**：DataStore Preferences（`SettingsRepository`）——动作 id、自动连播、速度、舞台大小、图标数、BPM、显示标签、性能锁、低功耗。动作选择为下拉列表（ListPopupWindow，自动连播 + 103 动作，带时长/含球标注）。
+- **在线更新**（`UpdateManager`）：查 GitHub Releases API（`releases/latest`）拿最新 tag 与 APK 资产，版本按三段数字比较（tag 去 v 前缀）；下载到 `cache/updates/`（同 tag 同字节数复用），FileProvider 授权后拉起系统安装器（`REQUEST_INSTALL_PACKAGES`）。设置页「关于与更新」显示当前版本（PackageManager 读 versionName）与仓库地址。
 
 ## 关键设计取舍
 

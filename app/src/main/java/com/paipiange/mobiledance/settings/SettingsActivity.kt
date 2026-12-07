@@ -1,8 +1,11 @@
 package com.paipiange.mobiledance.settings
 
+import android.app.ProgressDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,6 +20,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.paipiange.mobiledance.dance.MotionAssetRepository
@@ -24,6 +28,7 @@ import com.paipiange.mobiledance.dance.MotionCatalogEntry
 import com.paipiange.mobiledance.launcher.HomeRoleController
 import com.paipiange.mobiledance.storage.LauncherSettings
 import com.paipiange.mobiledance.storage.SettingsRepository
+import com.paipiange.mobiledance.update.UpdateManager
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -45,6 +50,8 @@ class SettingsActivity : AppCompatActivity() {
     private var currentSettings = LauncherSettings()
     private var syncing = false
     private var catalog: List<MotionCatalogEntry> = emptyList()
+    private val updateManager by lazy { UpdateManager(this) }
+    private var updateBusy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -167,6 +174,27 @@ class SettingsActivity : AppCompatActivity() {
         controlBinders += { s -> reduceSwitch.isChecked = s.reduceMotion }
         content.addView(reduceSwitch)
 
+        content.addView(sectionLabel("关于与更新"))
+        val versionLabel = valueLabel("当前版本  v${updateManager.currentVersion()}")
+        content.addView(versionLabel)
+        val githubLink = valueLabel("项目地址  ${UpdateManager.REPO_URL}").apply {
+            setTextColor(Color.rgb(120, 160, 255))
+            isClickable = true
+            setOnClickListener {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateManager.REPO_URL)))
+                }
+            }
+        }
+        content.addView(githubLink, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(4)
+        })
+        val checkUpdate = makeButton("检查更新", primary = true)
+        checkUpdate.setOnClickListener { checkUpdate(checkUpdate) }
+        content.addView(checkUpdate, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(10) })
+
         val homeSettings = makeButton("系统桌面设置", primary = false)
         homeSettings.setOnClickListener { HomeRoleController(this).openHomeSettings() }
         content.addView(homeSettings, LinearLayout.LayoutParams(
@@ -178,7 +206,7 @@ class SettingsActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(10) })
 
         val note = TextView(this).apply {
-            text = "内置 103 个原创动作（99 个姿势 + 4 个基础动作），参数化生成（MIT）；应用离线运行，不采集任何数据。"
+            text = "内置 103 个原创动作（99 个姿势 + 4 个基础动作），参数化生成（MIT）；仅「检查更新」联网访问 GitHub Releases，其余功能离线运行，不采集任何数据。"
             setTextColor(Color.argb(150, 255, 255, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -193,6 +221,73 @@ class SettingsActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
+
+    /** 在线更新：查 GitHub Releases 最新版；有新版本弹更新说明，确认后下载并拉起系统安装器。 */
+    private fun checkUpdate(btn: Button) {
+        if (updateBusy) return
+        updateBusy = true
+        btn.isEnabled = false
+        btn.text = "检查中…"
+        lifecycleScope.launch {
+            val latest = updateManager.fetchLatest()
+            updateBusy = false
+            btn.isEnabled = true
+            btn.text = "检查更新"
+            if (latest == null) {
+                toast("检查更新失败，请检查网络")
+                return@launch
+            }
+            if (!updateManager.isNewer(latest.tag, updateManager.currentVersion())) {
+                toast("已是最新版本  v${updateManager.currentVersion()}")
+                return@launch
+            }
+            showUpdateDialog(latest)
+        }
+    }
+
+    private fun showUpdateDialog(release: UpdateManager.Release) {
+        val sizeMb = if (release.sizeBytes > 0) release.sizeBytes / 1048576.0 else 0.0
+        val sizeText = if (sizeMb > 0) String.format(Locale.getDefault(), "（%.1f MB）", sizeMb) else ""
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("发现新版本  ${release.tag}")
+            .setMessage("${release.title}$sizeText\n\n${release.notes.take(800)}")
+            .setPositiveButton("下载并安装") { _, _ -> downloadAndInstall(release) }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun downloadAndInstall(release: UpdateManager.Release) {
+        if (updateBusy) return
+        updateBusy = true
+        val progress = ProgressDialog(this).apply {
+            setTitle("正在下载更新")
+            setMessage(release.tag)
+            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
+            isIndeterminate = false
+            max = 100
+            setCancelable(false)
+            show()
+        }
+        lifecycleScope.launch {
+            val apk = updateManager.downloadApk(release) { done, total ->
+                if (total > 0) {
+                    runOnUiThread {
+                        progress.progress = (done * 100 / total).toInt().coerceIn(0, 100)
+                    }
+                }
+            }
+            updateBusy = false
+            runOnUiThread { progress.dismiss() }
+            if (apk == null) {
+                toast("下载失败，请重试")
+            } else {
+                updateManager.install(apk)
+            }
+        }
+    }
+
+    private fun toast(msg: String) =
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     private fun sectionLabel(text: String): TextView = TextView(this).apply {
         this.text = text
