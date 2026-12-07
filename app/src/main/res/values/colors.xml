@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 暗黑紫色主题 -->
+    <color name="md_primary">#6C4DF6</color>
+    <color name="md_on_primary">#FFFFFF</color>
+    <color name="md_primary_container">#E4DDFF</color>
+    <color name="md_on_primary_container">#22005D</color>
+    <color name="md_secondary">#615B71</color>
+    <color name="md_background_light">#FBF8FF</color>
+    <color name="md_background_dark">#16132B</color>
+    <color name="md_surface_dark">#201B3D</color>
+    <color name="md_on_surface_dark">#E6E0FF</color>
+    <color name="icon_stroke">#B388FF</color>
+    <color name="icon_accent">#FFD54F</color>
+    <color name="icon_bg">#171233</color>
+</resources>

@@ -1,0 +1,304 @@
+package com.paipiange.mobiledance.settings
+
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.CompoundButton
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.paipiange.mobiledance.launcher.HomeRoleController
+import com.paipiange.mobiledance.storage.LauncherSettings
+import com.paipiange.mobiledance.storage.SettingsRepository
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+/**
+ * 设置页（M4）：动作、速度、舞台比例、参与图标数、固定节拍、
+ * 显示标签、表演锁、减少动效；以及系统桌面设置与许可证入口。
+ * 全部写入 DataStore；速度与减少动效即时生效，其余下次开始跳舞时生效。
+ */
+class SettingsActivity : AppCompatActivity() {
+
+    private data class MotionChoice(val id: String, val label: String, val desc: String)
+
+    private val motions = listOf(
+        MotionChoice("basketball", "篮球运球", "8 秒 · 含篮球轨迹 · 至少 6 个图标"),
+        MotionChoice("idle", "静立呼吸", "4 秒 · 舒缓摇摆 · 至少 5 个图标"),
+        MotionChoice("wave", "摆臂挥手", "4 秒 · 手臂波浪 · 至少 5 个图标"),
+        MotionChoice("squat", "深蹲律动", "4 秒 · 双次下蹲 · 至少 5 个图标")
+    )
+
+    private lateinit var repo: SettingsRepository
+    private lateinit var speedLabel: TextView
+    private lateinit var stageLabel: TextView
+    private lateinit var countLabel: TextView
+    private lateinit var bpmLabel: TextView
+    private val motionButtons = LinkedHashMap<String, Button>()
+    private val controlBinders = ArrayList<(LauncherSettings) -> Unit>()
+    private var currentSettings = LauncherSettings()
+    private var syncing = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        repo = SettingsRepository(applicationContext)
+        setContentView(buildUi())
+        lifecycleScope.launch {
+            repo.settings.collect { s -> render(s) }
+        }
+    }
+
+    private fun render(s: LauncherSettings) {
+        currentSettings = s
+        for ((id, b) in motionButtons) {
+            val selected = id == s.motionId
+            b.setTextColor(if (selected) Color.WHITE else Color.rgb(180, 160, 255))
+            (b.background as? GradientDrawable)?.let { g ->
+                if (selected) {
+                    g.setColor(Color.rgb(108, 77, 246))
+                    g.setStroke(0, Color.TRANSPARENT)
+                } else {
+                    g.setColor(Color.TRANSPARENT)
+                    g.setStroke(dp(1.5f), Color.rgb(108, 77, 246))
+                }
+            }
+        }
+        speedLabel.text = String.format(Locale.getDefault(), "速度  %.1f×", s.speed)
+        stageLabel.text = String.format(Locale.getDefault(), "舞台比例  %d%%", (s.stageScale * 100).toInt())
+        countLabel.text = "参与图标数  ${s.iconCount}"
+        bpmLabel.text = "固定节拍  ${s.fixedBpm} BPM"
+        syncing = true
+        for (binder in controlBinders) binder(s)
+        syncing = false
+    }
+
+    private fun buildUi(): ViewGroup {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(22, 19, 43))
+            setPadding(dp(24), dp(32), dp(24), dp(24))
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(28))
+        }
+
+        val title = TextView(this).apply {
+            text = "设置"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        content.addView(title)
+        content.addView(sectionLabel("动作（停止后更换，下次开始生效）"))
+        for (m in motions) {
+            val b = makeChoiceButton(m.label)
+            b.setOnClickListener {
+                lifecycleScope.launch { repo.setMotionId(m.id) }
+            }
+            motionButtons[m.id] = b
+            content.addView(b, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+            val desc = TextView(this).apply {
+                text = m.desc
+                setTextColor(Color.argb(170, 255, 255, 255))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            }
+            content.addView(desc)
+        }
+
+        content.addView(sectionLabel("速度（0.5×–2.0×，即时生效）"))
+        speedLabel = valueLabel("")
+        content.addView(speedLabel)
+        val speedSeek = makeSeek(10, 40) { v ->
+            if (syncing) return@makeSeek
+            speedLabel.text = String.format(Locale.getDefault(), "速度  %.1f×", v / 20f)
+            lifecycleScope.launch { repo.setSpeed(v / 20f) }
+        }
+        controlBinders += { s -> speedSeek.progress = ((s.speed * 20).toInt() - 10).coerceIn(0, speedSeek.max) }
+        content.addView(speedSeek)
+
+        content.addView(sectionLabel("舞台比例（40%–85%，下次开始生效）"))
+        stageLabel = valueLabel("")
+        content.addView(stageLabel)
+        val stageSeek = makeSeek(40, 85) { v ->
+            if (syncing) return@makeSeek
+            stageLabel.text = "舞台比例  $v%"
+            lifecycleScope.launch { repo.setStageScale(v / 100f) }
+        }
+        controlBinders += { s -> stageSeek.progress = ((s.stageScale * 100).toInt() - 40).coerceIn(0, stageSeek.max) }
+        content.addView(stageSeek)
+
+        content.addView(sectionLabel("参与图标数（5–24，下次开始生效）"))
+        countLabel = valueLabel("")
+        content.addView(countLabel)
+        val countSeek = makeSeek(5, 24) { v ->
+            if (syncing) return@makeSeek
+            countLabel.text = "参与图标数  $v"
+            lifecycleScope.launch { repo.setIconCount(v) }
+        }
+        controlBinders += { s -> countSeek.progress = (s.iconCount - 5).coerceIn(0, countSeek.max) }
+        content.addView(countSeek)
+
+        content.addView(sectionLabel("固定节拍（60–180 BPM，下次开始生效）"))
+        bpmLabel = valueLabel("")
+        content.addView(bpmLabel)
+        val bpmSeek = makeSeek(60, 180) { v ->
+            if (syncing) return@makeSeek
+            bpmLabel.text = "固定节拍  $v BPM"
+            lifecycleScope.launch { repo.setFixedBpm(v) }
+        }
+        controlBinders += { s -> bpmSeek.progress = (s.fixedBpm - 60).coerceIn(0, bpmSeek.max) }
+        content.addView(bpmSeek)
+
+        content.addView(sectionLabel("其他"))
+        val labelsSwitch = makeSwitch("显示图标标签") { checked ->
+            if (!syncing) lifecycleScope.launch { repo.setShowLabels(checked) }
+        }
+        controlBinders += { s -> labelsSwitch.isChecked = s.showLabels }
+        content.addView(labelsSwitch)
+        val lockSwitch = makeSwitch("表演锁：跳舞时不启动应用（防误触）") { checked ->
+            if (!syncing) lifecycleScope.launch { repo.setPerformanceLock(checked) }
+        }
+        controlBinders += { s -> lockSwitch.isChecked = s.performanceLock }
+        content.addView(lockSwitch)
+        val reduceSwitch = makeSwitch("减少动效：约 30FPS 省电") { checked ->
+            if (!syncing) lifecycleScope.launch { repo.setReduceMotion(checked) }
+        }
+        controlBinders += { s -> reduceSwitch.isChecked = s.reduceMotion }
+        content.addView(reduceSwitch)
+
+        val homeSettings = makeButton("系统桌面设置", primary = false)
+        homeSettings.setOnClickListener { HomeRoleController(this).openHomeSettings() }
+        content.addView(homeSettings, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(18) })
+
+        val license = makeButton("许可证（MIT）", primary = false)
+        license.setOnClickListener { showLicense() }
+        content.addView(license, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(10) })
+
+        val note = TextView(this).apply {
+            text = "所有素材为原创参数化生成（MIT）；应用离线运行，不采集任何数据。"
+            setTextColor(Color.argb(150, 255, 255, 255))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        content.addView(note, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(14)
+        })
+
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return root
+    }
+
+    private fun sectionLabel(text: String): TextView = TextView(this).apply {
+        this.text = text
+        setTextColor(Color.rgb(180, 160, 255))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, dp(18), 0, dp(4))
+    }
+
+    private fun valueLabel(text: String): TextView = TextView(this).apply {
+        this.text = text
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+    }
+
+    private fun makeSeek(min: Int, max: Int, onChanged: (Int) -> Unit): SeekBar =
+        SeekBar(this).apply {
+            this.max = max - min
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (fromUser) onChanged(min + progress)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {}
+            })
+        }
+
+    private fun makeSwitch(text: String, onChanged: (Boolean) -> Unit): Switch =
+        Switch(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setOnCheckedChangeListener { _: CompoundButton, checked: Boolean ->
+                onChanged(checked)
+            }
+        }
+
+    private fun makeChoiceButton(text: String): Button =
+        Button(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(Color.rgb(180, 160, 255))
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1.5f), Color.rgb(108, 77, 246))
+                cornerRadius = dp(12f).toFloat()
+            }
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(16f), 0, dp(16f), 0)
+        }
+
+    private fun makeButton(text: String, primary: Boolean): Button =
+        Button(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(if (primary) Color.WHITE else Color.rgb(180, 160, 255))
+            background = GradientDrawable().apply {
+                if (primary) setColor(Color.rgb(108, 77, 246))
+                else {
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(1.5f), Color.rgb(108, 77, 246))
+                }
+                cornerRadius = dp(12f).toFloat()
+            }
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun showLicense() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("许可证")
+            .setMessage(
+                "MIT License\n\nCopyright (c) 2026 paipiange\n\n" +
+                    "Permission is hereby granted, free of charge, to any person obtaining a copy " +
+                    "of this software and associated documentation files (the \"Software\"), to deal " +
+                    "in the Software without restriction, including without limitation the rights " +
+                    "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell " +
+                    "copies of the Software, and to permit persons to whom the Software is " +
+                    "furnished to do so, subject to the following conditions:\n\n" +
+                    "The above copyright notice and this permission notice shall be included in all " +
+                    "copies or substantial portions of the Software.\n\n" +
+                    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR " +
+                    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, " +
+                    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE " +
+                    "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER " +
+                    "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, " +
+                    "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE " +
+                    "SOFTWARE.\n\n动作素材为原创参数化生成（tools/generate_motions.py），同仓库 MIT 授权。"
+            )
+            .setPositiveButton("关闭", null)
+            .show()
+    }
+
+    private fun dp(v: Number): Int = (v.toFloat() * resources.displayMetrics.density).toInt()
+}

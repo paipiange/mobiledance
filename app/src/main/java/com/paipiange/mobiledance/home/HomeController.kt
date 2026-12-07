@@ -1,0 +1,535 @@
+package com.paipiange.mobiledance.home
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.View.GONE
+import android.view.View.VISIBLE
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.lifecycle.lifecycleScope
+import com.paipiange.mobiledance.dance.DanceController
+import com.paipiange.mobiledance.dance.DanceUiState
+import com.paipiange.mobiledance.dance.MotionAssetRepository
+import com.paipiange.mobiledance.drawer.DrawerView
+import com.paipiange.mobiledance.launcher.AndroidAppRepository
+import com.paipiange.mobiledance.launcher.AppKey
+import com.paipiange.mobiledance.launcher.AppLaunchController
+import com.paipiange.mobiledance.launcher.IconCache
+import com.paipiange.mobiledance.launcher.LaunchableApp
+import com.paipiange.mobiledance.storage.CONTAINER_DOCK
+import com.paipiange.mobiledance.storage.CONTAINER_WORKSPACE
+import com.paipiange.mobiledance.storage.LayoutMetaEntity
+import com.paipiange.mobiledance.storage.LayoutRepository
+import com.paipiange.mobiledance.storage.LauncherSettings
+import com.paipiange.mobiledance.storage.SettingsRepository
+import com.paipiange.mobiledance.storage.WorkspaceItemEntity
+import com.paipiange.mobiledance.storage.WorkspacePageEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * 桌面编排器：串联 Room 布局流、应用目录流与视图层。
+ * 正常态与舞蹈态分离：这里只管理正常布局；舞蹈由 DanceController 驱动同一批 View。
+ */
+class HomeController(
+    private val activity: HomeActivity,
+    private val appRepo: AndroidAppRepository,
+    private val layoutRepo: LayoutRepository,
+    private val settingsRepo: SettingsRepository,
+    private val iconCache: IconCache,
+    private val launchController: AppLaunchController
+) {
+
+    companion object {
+        const val COLS = 4
+        const val DEFAULT_ROWS = 5
+        const val MIN_ROWS = 4
+        const val MAX_ROWS = 7
+        const val CELL_DP = 112f
+        const val DOCK_HEIGHT_DP = 80f
+        const val TOP_BAR_DP = 56f
+    }
+
+    lateinit var pager: WorkspacePagerView
+        private set
+    lateinit var dock: DockView
+        private set
+    lateinit var topBar: TopBarView
+        private set
+    lateinit var drawer: DrawerView
+        private set
+    lateinit var drag: DragController
+        private set
+    lateinit var removeZone: TextView
+        private set
+    private lateinit var indicator: TextView
+    private var contentRoot: ViewGroup? = null
+    private var loadingView: TextView? = null
+
+    /** M3 起由 buildViews 注入真实舞蹈控制器。 */
+    var danceController: DanceController? = null
+        private set
+
+    var onShowToast: (String) -> Unit = {}
+
+    private var pageIds: List<String> = emptyList()
+    private var currentRows = DEFAULT_ROWS
+    private var lastState: LayoutState? = null
+    private var settings = LauncherSettings()
+    private var rowsBusy = false
+    private var lastPagerW = 0
+    private var lastPagerH = 0
+
+    private val labels = HashMap<AppKey, String>()
+    private val icons = HashMap<AppKey, Drawable>()
+    private val loadingKeys = HashSet<AppKey>()
+
+    private data class LayoutState(
+        val pages: List<WorkspacePageEntity>,
+        val items: Map<String, List<WorkspaceItemEntity>>,
+        val dockItems: List<WorkspaceItemEntity>,
+        val meta: LayoutMetaEntity?
+    )
+
+    fun buildViews(): ViewGroup {
+        val root = FrameLayout(activity).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+        }
+
+        topBar = TopBarView(activity).apply {
+            setNormalMode()
+            onStartDance = { startDanceRequest() }
+            onPauseResume = { danceController?.togglePause() }
+            onStopDance = { danceController?.stop() }
+            onSpeedTap = { danceController?.cycleSpeed() }
+            onOpenDrawer = { openDrawer() }
+            onOpenSettings = {
+                activity.startActivity(
+                    android.content.Intent(activity, com.paipiange.mobiledance.settings.SettingsActivity::class.java)
+                )
+            }
+        }
+
+        drag = DragController(activity, this)
+
+        pager = WorkspacePagerView(
+            activity,
+            onIconClick = { onIconClicked(it) },
+            dragHost = drag
+        ).apply {
+            onPageChanged = { page -> onPageChanged(page) }
+            onPagerSizeChanged = { w, h -> onPagerSizeChanged(w, h) }
+        }
+
+        dock = DockView(
+            activity,
+            onIconClick = { onIconClicked(it) },
+            dragHost = drag
+        )
+
+        danceController = DanceController(
+            settingsProvider = { settings },
+            motionRepo = MotionAssetRepository(activity),
+            pageProvider = { pager.currentPageView() },
+            stageProvider = { pager.width to pager.height },
+            launchApp = { key, bounds -> launchApp(key, bounds) },
+            onUiState = { ui: DanceUiState ->
+                if (ui.active) topBar.setDanceMode(ui.motionName, ui.speed, ui.paused)
+                else topBar.setNormalMode()
+            },
+            onActiveChanged = { active ->
+                pager.danceLocked = active
+                dock.danceLocked = active
+            },
+            onSpeedPersist = { v ->
+                activity.lifecycleScope.launch { settingsRepo.setSpeed(v) }
+            },
+            onToast = { msg -> onShowToast(msg) }
+        )
+
+        indicator = TextView(activity).apply {
+            gravity = Gravity.CENTER
+            setTextColor(Color.argb(200, 255, 255, 255))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setShadowLayer(2f, 0f, 1f, Color.argb(140, 0, 0, 0))
+        }
+
+        removeZone = TextView(activity).apply {
+            text = "松开移除（不卸载应用）"
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            visibility = GONE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(230, 176, 40, 40))
+                cornerRadius = dp(18).toFloat()
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(40), Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { topMargin = dp(6) }
+            isClickable = false
+            elevation = dp(6).toFloat()
+        }
+
+        content.addView(
+            topBar,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        content.addView(
+            pager,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
+        content.addView(
+            indicator,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(16))
+        )
+        content.addView(
+            dock,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(DOCK_HEIGHT_DP))
+        )
+
+        drawer = DrawerView(
+            activity,
+            onLaunch = { app -> launchApp(app.key, null) },
+            onAddToDesktop = { app -> addFromDrawer(app) },
+            loadIcon = { app, iv -> loadIconInto(app.key, iv) }
+        )
+
+        root.addView(content, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(drawer, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(removeZone)
+        contentRoot = root
+        return root
+    }
+
+    fun applySystemBarInsets(topInset: Int, bottomInset: Int) {
+        topBar.setPadding(0, topInset, 0, 0)
+        topBar.requestLayout()
+        dock.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(DOCK_HEIGHT_DP) + bottomInset)
+        dock.requestLayout()
+        removeZone.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(40), Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = dp(6) + topInset }
+        removeZone.requestLayout()
+    }
+
+    fun start(scope: CoroutineScope) {
+        scope.launch {
+            settingsRepo.settings.collect { s ->
+                settings = s
+                lastState?.let { render(it) }
+            }
+        }
+        scope.launch {
+            appRepo.catalog.collect { catalog -> onCatalog(catalog) }
+        }
+        scope.launch {
+            combine(
+                layoutRepo.observePages(),
+                itemsByPages(),
+                layoutRepo.observeDock(),
+                layoutRepo.observeMeta()
+            ) { pages, items, dockItems, meta ->
+                LayoutState(pages, items, dockItems, meta)
+            }.collect { state -> render(state) }
+        }
+        scope.launch {
+            // 首次初始化：等应用列表加载后原子填充
+            val catalog = withTimeoutOrNull(15000) {
+                appRepo.catalog.first { it.apps.isNotEmpty() }
+            } ?: appRepo.catalog.value
+            layoutRepo.ensureInitialized(catalog.apps, COLS, currentRows)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun itemsByPages(): Flow<Map<String, List<WorkspaceItemEntity>>> =
+        layoutRepo.observePages().flatMapLatest { pages ->
+            if (pages.isEmpty()) flowOf(emptyMap())
+            else combine(pages.map { p ->
+                layoutRepo.observeItems(p.pageId).map { p.pageId to it }
+            }) { arr -> arr.toMap() }
+        }
+
+    private fun onCatalog(catalog: com.paipiange.mobiledance.launcher.AppCatalog) {
+        labels.clear()
+        for (app in catalog.apps) labels[app.key] = app.label
+        val gone = icons.keys - labels.keys
+        for (k in gone) icons.remove(k)
+        loadingKeys.clear()
+        drawer.setApps(catalog.apps)
+        // 为工作区与 Dock 的每个 key 异步加载图标
+        val needed = HashSet<AppKey>()
+        lastState?.let { state ->
+            for (item in state.dockItems) needed.add(AppKey(item.componentFlat, item.userSerial))
+            for ((_, items) in state.items) {
+                for (item in items) needed.add(AppKey(item.componentFlat, item.userSerial))
+            }
+        }
+        for (key in needed) loadIconInto(key, null)
+        lastState?.let { render(it) }
+    }
+
+    private fun loadIconInto(key: AppKey, intoView: View?) {
+        if (loadingKeys.contains(key)) {
+            icons[key]?.let { d -> if (intoView is android.widget.ImageView) intoView.setImageDrawable(d) }
+            return
+        }
+        loadingKeys.add(key)
+        val scope = activity.lifecycleScope
+        scope.launch {
+            val info = withContext(Dispatchers.IO) { appRepo.infoFor(key) } ?: return@launch
+            val drawable = withContext(Dispatchers.IO) {
+                val bmp = iconCache.loadIcon(info, key)
+                BitmapDrawable(activity.resources, bmp)
+            }
+            icons[key] = drawable
+            if (intoView is android.widget.ImageView) {
+                if (intoView.tag == key.componentFlat) intoView.setImageDrawable(drawable)
+            }
+            refreshIconViews(key, drawable)
+        }
+    }
+
+    private fun refreshIconViews(key: AppKey, drawable: Drawable) {
+        for (page in pager.allPageViews()) {
+            for (v in page.iconViews()) {
+                if (v.appKey == key) v.setIconDrawable(drawable)
+            }
+        }
+        for (v in dock.iconViews()) {
+            if (v.appKey == key) v.setIconDrawable(drawable)
+        }
+    }
+
+    private fun render(state: LayoutState) {
+        lastState = state
+        val meta = state.meta
+        if (meta == null || meta.initialized == 0) {
+            showLoading()
+            return
+        }
+        hideLoading()
+        val pages = state.pages.sortedBy { it.sortOrder }
+        pageIds = pages.map { it.pageId }
+        if (pages.isEmpty()) return
+        // 页面结构变化时重建
+        val structureChanged = pager.pageCount() != pages.size ||
+            pager.allPageViews().map { it.pageId } != pageIds
+        // 页面结构变化（增删页/图标重排）时先复位舞蹈，防止参与 View 被移除后继续驱动
+        if (structureChanged && danceController?.isActive() == true) {
+            danceController?.forceRestore()
+        }
+        if (structureChanged) {
+            val pageViews = pages.map { p ->
+                WorkspacePageView(activity, p.pageId, COLS, meta.gridRows) { onIconClicked(it) }
+            }
+            pager.rebuild(pageViews)
+            updateIndicator()
+        }
+        val content = WorkspacePageView.IconContent(labels, icons, settings.showLabels)
+        for ((i, p) in pages.withIndex()) {
+            pager.pageViewAt(i)?.setItems(state.items[p.pageId] ?: emptyList(), content)
+        }
+        dock.setItems(state.dockItems, content)
+        updateIndicator()
+    }
+
+    private fun updateIndicator() {
+        val total = pager.pageCount().coerceAtLeast(1)
+        indicator.text = "${pager.currentPageIndex() + 1}/$total"
+    }
+
+    private fun showLoading() {
+        if (loadingView == null) {
+            loadingView = TextView(activity).apply {
+                text = "正在构建桌面…"
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setBackgroundColor(Color.parseColor("#8016132B"))
+            }
+            contentRoot?.addView(loadingView, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        loadingView?.visibility = VISIBLE
+    }
+
+    private fun hideLoading() {
+        loadingView?.visibility = GONE
+    }
+
+    private fun onIconClicked(view: IconView) {
+        if (drag.dragActive) return
+        val dc = danceController
+        if (dc != null && dc.isActive()) {
+            dc.onIconClicked(view)
+            return
+        }
+        launchApp(view.appKey, view.transformedBoundsInWindow())
+    }
+
+    private fun launchApp(key: AppKey?, bounds: Rect?) {
+        val k = key ?: return
+        val ok = launchController.launch(k, bounds)
+        if (!ok) {
+            appRepo.refresh()
+            onShowToast("应用不可用或已卸载")
+        }
+    }
+
+    /** 应用被卸载：安全停止舞蹈、移除布局项并刷新应用列表（D07）。 */
+    fun onPackageRemoved(packageName: String) {
+        danceController?.forceRestore()
+        activity.lifecycleScope.launch {
+            layoutRepo.removePackage(packageName)
+            appRepo.refresh()
+        }
+    }
+
+    fun onPackageChanged() {
+        appRepo.refresh()
+    }
+
+    private fun onPageChanged(page: Int) {
+        updateIndicator()
+        danceController?.onPageChangeRequested()
+    }
+
+    private fun onPagerSizeChanged(w: Int, h: Int) {
+        if (w <= 0 || h <= 0 || (w == lastPagerW && h == lastPagerH)) return
+        lastPagerW = w
+        lastPagerH = h
+        val density = activity.resources.displayMetrics.density
+        val newRows = ((h / density) / CELL_DP).toInt().coerceIn(MIN_ROWS, MAX_ROWS)
+        if (newRows == currentRows || rowsBusy) return
+        rowsBusy = true
+        activity.lifecycleScope.launch {
+            if (newRows < currentRows) {
+                layoutRepo.migrateForRows(newRows)
+            } else {
+                layoutRepo.setRows(newRows)
+            }
+            currentRows = newRows
+            rowsBusy = false
+        }
+    }
+
+    // ---------- 用户操作 ----------
+
+    private fun startDanceRequest() {
+        val dc = danceController ?: return
+        if (!dc.isActive()) dc.start()
+    }
+
+    fun addFromDrawer(app: LaunchableApp) {
+        val page = pager.currentPageView() ?: return
+        activity.lifecycleScope.launch {
+            val id = layoutRepo.addToWorkspace(page.pageId, app, COLS, currentRows)
+            onShowToast(if (id != null) "已添加到桌面" else "当前页已满")
+        }
+    }
+
+    fun relocateToWorkspace(itemId: String, pageId: String, cellX: Int, cellY: Int) {
+        activity.lifecycleScope.launch {
+            layoutRepo.relocate(itemId, CONTAINER_WORKSPACE, pageId, cellX, cellY)
+        }
+    }
+
+    fun relocateToDock(itemId: String, slot: Int) {
+        activity.lifecycleScope.launch {
+            layoutRepo.relocate(itemId, CONTAINER_DOCK, null, slot, 0)
+        }
+    }
+
+    fun removeFromDesktop(itemId: String) {
+        activity.lifecycleScope.launch {
+            layoutRepo.removeItem(itemId)
+            layoutRepo.prunePages()
+        }
+    }
+
+    fun openDrawer() {
+        danceController?.stopForDrawer()
+        drawer.open()
+    }
+
+    fun closeDrawer() {
+        drawer.close()
+    }
+
+    fun isDrawerOpen(): Boolean = drawer.isOpen()
+
+    fun isDancing(): Boolean = danceController?.isActive() ?: false
+
+    /** Home 键重入/新 Intent：回到正常桌面。 */
+    fun resetToNormal() {
+        drag.cancel()
+        drawer.closeImmediately()
+        danceController?.forceRestore()
+        pager.cancelTouchState()
+        pager.snapToPage(0)
+    }
+
+    fun onPause() {
+        danceController?.forceRestore()
+        drawer.closeImmediately()
+        drag.cancel()
+    }
+
+    // ---------- 拖拽落点辅助 ----------
+
+    fun currentPageView(): WorkspacePageView? = pager.currentPageView()
+
+    fun dockWindowRect(): Rect? = windowRectOf(dock)
+    fun pagerWindowRect(): Rect? = windowRectOf(pager)
+    fun removeZoneWindowRect(): Rect? =
+        if (removeZone.visibility == VISIBLE) windowRectOf(removeZone) else null
+
+    private fun windowRectOf(v: View): Rect {
+        val loc = IntArray(2)
+        v.getLocationInWindow(loc)
+        return Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height)
+    }
+
+    fun dockSlotAt(localX: Float): Int? = dock.slotAt(localX)
+
+    fun showRemoveZone(show: Boolean) {
+        removeZone.visibility = if (show) VISIBLE else GONE
+        if (!show) updateRemoveZoneHighlight(false)
+    }
+
+    fun updateRemoveZoneHighlight(inside: Boolean) {
+        removeZone.alpha = if (inside) 1f else 0.65f
+    }
+
+    private fun dp(v: Number): Int = (v.toFloat() * activity.resources.displayMetrics.density).toInt()
+}
