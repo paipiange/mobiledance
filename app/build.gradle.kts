@@ -13,8 +13,8 @@ android {
         applicationId = "com.paipiange.mobiledance"
         minSdk = 29
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.4.6"
+        versionCode = 9
+        versionName = "0.4.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
