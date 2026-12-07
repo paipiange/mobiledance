@@ -137,6 +137,15 @@ class HomeController(
                     android.content.Intent(activity, com.paipiange.mobiledance.settings.SettingsActivity::class.java)
                 )
             }
+            onExit = {
+                danceController?.forceRestore()
+                activity.finishAffinity()
+                // HOME 任务被关闭后系统会立即重启 HomeActivity，需随后结束进程才能真正退出；
+                // 下次按 Home 键仍会冷启动本应用（它仍是默认桌面）。
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                }, 150)
+            }
         }
 
         drag = DragController(activity, this)

@@ -48,6 +48,12 @@ class TopBarView(context: Context) : FrameLayout(context) {
     private val startButton = makeButton("开始蹦迪")
     private val settingsButton = makeButton("设置")
     private val drawerButton = makeButton("应用")
+    private val exitButton = makeButton("退出").apply {
+        background = GradientDrawable().apply {
+            setColor(Color.argb(200, 176, 40, 40))
+            cornerRadius = dp(20).toFloat()
+        }
+    }
     private val nextButton = makeButton("下一个")
     private val pauseButton = makeButton("暂停")
     private val stopButton = makeButton("停止")
@@ -66,6 +72,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
     var onSpeedTap: (() -> Unit)? = null
     var onOpenDrawer: (() -> Unit)? = null
     var onOpenSettings: (() -> Unit)? = null
+    var onExit: (() -> Unit)? = null
 
     private var danceMode = false
 
@@ -81,6 +88,7 @@ class TopBarView(context: Context) : FrameLayout(context) {
         pauseButton.setOnClickListener { onPauseResume?.invoke() }
         stopButton.setOnClickListener { onStopDance?.invoke() }
         speedButton.setOnClickListener { onSpeedTap?.invoke() }
+        exitButton.setOnClickListener { onExit?.invoke() }
         updateDate()
     }
 
@@ -110,6 +118,8 @@ class TopBarView(context: Context) : FrameLayout(context) {
         content.addView(settingsButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         content.addView(startButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(exitButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
