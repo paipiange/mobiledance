@@ -265,7 +265,11 @@ class SettingsActivity : AppCompatActivity() {
             setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
             isIndeterminate = false
             max = 100
-            setCancelable(false)
+            setCancelable(true)
+            setOnCancelListener { updateManager.cancelDownload() }
+            setButton(ProgressDialog.BUTTON_NEGATIVE, "取消下载") { _, _ ->
+                updateManager.cancelDownload()
+            }
             show()
         }
         lifecycleScope.launch {
@@ -279,7 +283,7 @@ class SettingsActivity : AppCompatActivity() {
             updateBusy = false
             runOnUiThread { progress.dismiss() }
             if (apk == null) {
-                toast("下载失败，请重试")
+                toast(if (updateManager.isDownloadCancelled()) "已取消下载" else "下载失败，请重试")
             } else {
                 updateManager.install(apk)
             }

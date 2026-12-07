@@ -78,9 +78,20 @@ class UpdateManager(private val context: Context) {
         }.getOrNull()
     }
 
+    @Volatile
+    private var downloadCancelled = false
+
+    /** 请求取消当前下载：下载循环在下一个分块处停止并删除半截文件。 */
+    fun cancelDownload() {
+        downloadCancelled = true
+    }
+
+    fun isDownloadCancelled(): Boolean = downloadCancelled
+
     /** 下载 APK 到 cache/updates/；同 tag 且字节数一致时复用已有文件。进度回调在 IO 线程。 */
     suspend fun downloadApk(release: Release, onProgress: ((Long, Long) -> Unit)? = null): File? =
         withContext(Dispatchers.IO) {
+            downloadCancelled = false
             runCatching {
                 val dir = File(context.cacheDir, "updates").apply { mkdirs() }
                 val out = File(dir, "update-${release.tag}.apk")
@@ -97,7 +108,7 @@ class UpdateManager(private val context: Context) {
                     FileOutputStream(out).use { output ->
                         val buf = ByteArray(64 * 1024)
                         var done = 0L
-                        while (true) {
+                        while (!downloadCancelled) {
                             val n = input.read(buf)
                             if (n < 0) break
                             output.write(buf, 0, n)
@@ -107,6 +118,10 @@ class UpdateManager(private val context: Context) {
                     }
                 }
                 conn.disconnect()
+                if (downloadCancelled) {
+                    out.delete()
+                    return@withContext null
+                }
                 out
             }.getOrNull()
         }
