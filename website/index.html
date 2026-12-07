@@ -49,6 +49,9 @@
     padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 13px;
   }
   .lang-switch button.on { color: #fff; background: var(--primary); border-color: var(--primary); }
+  .header-right { display: flex; align-items: center; gap: 14px; }
+  .back-site { color: var(--accent); text-decoration: none; font-size: 13px; opacity: .85; }
+  .back-site:hover { opacity: 1; text-decoration: underline; }
 
   /* ---------- 首屏 ---------- */
   .hero { text-align: center; padding: 72px 0 40px; }
@@ -193,9 +196,12 @@
       </div>
       <span data-zh>拍片哥手机桌面蹦迪</span><span data-en style="display:none">MobileDance</span>
     </div>
-    <div class="lang-switch">
-      <button id="btn-zh" class="on" onclick="setLang('zh')">中文</button>
-      <button id="btn-en" onclick="setLang('en')">EN</button>
+    <div class="header-right">
+      <a class="back-site" href="https://paipiange.com/">← paipiange.com</a>
+      <div class="lang-switch">
+        <button id="btn-zh" class="on" onclick="setLang('zh')">中文</button>
+        <button id="btn-en" onclick="setLang('en')">EN</button>
+      </div>
     </div>
   </header>
 
@@ -343,7 +349,7 @@
   </section>
 
   <footer>
-    <p>© 2026 <a href="https://paipiange.com/mobiledance/index.html">paipiange.com/mobiledance</a> · <a href="https://github.com/paipiange/mobiledance" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/paipiange/mobiledance/releases" target="_blank" rel="noopener">Releases</a> · MIT License</p>
+    <p>© 2026 <a href="https://paipiange.com/mobiledance/index.html">paipiange.com/mobiledance</a> · <a href="https://paipiange.com/">paipiange.com 首页</a> · <a href="https://github.com/paipiange/mobiledance" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/paipiange/mobiledance/releases" target="_blank" rel="noopener">Releases</a> · MIT License</p>
     <div class="honest" data-zh>⚠ 诚实说明：目前仅在 Android 15 模拟器（MuMu）上完整测试过，尚未在真机上验证；如遇问题欢迎到 GitHub 提 Issue。</div>
     <div class="honest" data-en style="display:none">⚠ Honest note: fully tested only on an Android 15 emulator (MuMu) so far; real devices are not yet verified. Issues welcome on GitHub.</div>
   </footer>
